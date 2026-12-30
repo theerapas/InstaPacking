@@ -31,6 +31,8 @@ The worker sends complete snapshots to support replay, capped at 1,000 iteration
 
 ## Exploring the solver
 
+The analysis dock starts as a tab strip. Click a tab to expand it. Optimizing opens it automatically. A preview is read-only. Use Restore to keep it, Escape to return to the project, or Optimize to branch. Stop keeps your original layout. The last recorded candidates remain available for inspection.
+
 | Strategy | Search |
 | --- | --- |
 | Rows | Top-first free-space placement |
@@ -46,6 +48,8 @@ The normalized fairness term is the smallest free area per weight times the sum 
 Click the convergence plot or use the replay slider to inspect candidates. Search Graph can filter down to accepted steps. History includes rejected states. Console lists failed checks. Runs compares the last 30 completed runs in this session, including wall time spent paused. Branching starts a new trace. Save layouts to keep alternatives.
 
 ## Verification and limits
+
+The browser journey in `journey.mjs` uses the built application, real pointer events and generated wide images. It checks both export entry points, partial and unreadable imports, crop displacement in screen pixels, proportional resizing, unlock behavior, recovery of photo mode, preview protection, stopping a search, adding frames, keyboard redo and workspace sizing at two desktop resolutions. Run it separately with `node journey.mjs` after a fresh build.
 
 Run `npm test` for a production build, Rust tests and headless Edge checks. Set BROWSER to another installed Playwright browser channel if needed. Screenshots go in the ignored screens directory. The checks use generated PNGs, including a 74-photo export. They also exercise project reload, fixed frames, invalid layouts, undo, seeded replay, 17 and 300 frames and graph selection. Run `cargo clippy --all-targets -- -D warnings` for Rust linting.
 

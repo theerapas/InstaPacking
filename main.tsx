@@ -83,7 +83,7 @@ function App() {
     [snap, snapping] = useState(false),
     [filter, search] = useState(""),
     [tab, show] = useState("Convergence"),
-    [height, resize] = useState(184),
+    [height, resize] = useState(36),
     [left, L] = useState(240),
     [right, R] = useState(286),
     [busy, work] = useState(false),
@@ -117,11 +117,20 @@ function App() {
     file = useRef<HTMLInputElement>(null),
     images = useRef<HTMLInputElement>(null);
   const frozen = busy || running || !ready;
+  const readOnly = frozen || preview >= 0;
+  // Clearing a stale trace during an edit must not rescale the canvas.
+  const idle = height <= 36;
+  function switchView(on: boolean) {
+    view(on);
+    if (!on && tool === "Crop") pick("Move");
+  }
   useEffect(() => {
     restore()
       .then((a) => {
         if (a) {
-          set(a);
+          const { photoView, ...rest } = a;
+          set(rest);
+          view(photoView ?? a.pics.length > 0);
           msg("Recovered local project");
         }
       })
@@ -133,13 +142,13 @@ function App() {
     save("Saving…");
     let t = setTimeout(
       () =>
-        autosave(p)
+        autosave(p, photos)
           .then(() => save("Saved locally"))
           .catch(() => save("Autosave failed · use Save project")),
       450,
     );
     return () => clearTimeout(t);
-  }, [p, ready]);
+  }, [p, ready, photos]);
   function clear() {
     play(false);
     trace([]);
@@ -154,14 +163,14 @@ function App() {
     msg("Ready");
   }
   function update(a: Partial<P>) {
-    if (!frozen) commit({ ...p, ...a });
+    if (!readOnly) commit({ ...p, ...a });
   }
   function patch(a: Partial<F>, list = ids) {
     update({
       fs: p.fs.map((f, i) =>
         list.includes(i) &&
         !(f.locked && ["x", "y", "w", "h", "angle"].some((k) => k in a))
-          ? { ...f, ...a }
+          ? shape(p, { ...f, ...a })
           : f,
       ),
     });
@@ -172,14 +181,16 @@ function App() {
   }
   function reset(q: P) {
     commit(q);
+    resize(36);
     sel([0]);
     search("");
     fit();
+    pick("Move");
     view(false);
     modal("");
   }
   function back(reverse = false) {
-    if (frozen) return;
+    if (readOnly) return;
     let a = reverse ? redo : undo,
       b = reverse ? undo : redo,
       q = a.current.pop();
@@ -188,6 +199,7 @@ function App() {
       set(q);
       sel([0]);
       clear();
+      msg("Ready");
     }
   }
   function select(i: number, multi = false) {
@@ -203,11 +215,17 @@ function App() {
     document.getElementById("layer" + i)?.scrollIntoView({ block: "nearest" });
   }
   function add(n = 1) {
-    let fs = [...p.fs, ...project(n, p.w, p.h).fs.slice(0, 300 - p.fs.length)];
+    if (readOnly || p.fs.length >= 300) return;
+    const total = Math.min(300, p.fs.length + n);
+    const additions = project(total, p.w, p.h).fs.slice(p.fs.length);
+    const fs = [...p.fs, ...additions];
     update({ fs });
     sel([fs.length - 1]);
+    search("");
+    if (issue(p, fs)) msg("Frame added · Optimize to fit");
   }
   function remove() {
+    if (readOnly) return;
     let fs = p.fs.filter((_, i) => !ids.includes(i));
     if (fs.length) {
       update({ fs });
@@ -243,7 +261,7 @@ function App() {
     }
   }
   function importPhotos(files: File[]) {
-    if (!files.length) return;
+    if (!files.length || readOnly) return;
     task(async () => {
       let pics = p.pics.slice(),
         skipped = 0;
@@ -256,6 +274,10 @@ function App() {
         } catch {
           skipped++;
         }
+      }
+      if (pics.length === p.pics.length) {
+        msg("No readable photos · " + skipped + " skipped");
+        return;
       }
       let q = { ...p, pics },
         unused = pics
@@ -286,6 +308,7 @@ function App() {
     });
   }
   function saveFile() {
+    if (readOnly) return;
     task(async () => {
       msg("Saving project…");
       download(
@@ -296,6 +319,7 @@ function App() {
     });
   }
   function exportFile() {
+    if (exportBlock) return;
     task(async () => {
       msg("Rendering…");
       await render(p, photos, format);
@@ -382,12 +406,39 @@ function App() {
   function togglePause() {
     worker.current?.postMessage(!paused);
     pause(!paused);
+    msg(paused ? "Searching…" : "Paused");
   }
   let node = nodes[preview >= 0 ? preview : running ? best : -1],
     fs = node?.fs || p.fs,
     i = ids[0],
     f = fs[i] || fs[0],
     bad = issue(p, fs);
+  const empty = photos ? fs.filter((a) => !p.pics[a.pic]).length : 0;
+  const hint =
+    preview >= 0
+      ? "Preview #" + preview + " · Restore or exit"
+      : bad ||
+        (empty
+          ? empty +
+            " empty frame" +
+            (empty === 1 ? "" : "s") +
+            " · Import or assign photos"
+          : "");
+  const exportBlock = frozen || !!hint;
+  function unavailable(group: string, key: string) {
+    if (key === "Export") return exportBlock;
+    if (key === "Add frame" && fs.length >= 300) return true;
+    if (key === "Delete selected" && ids.length === fs.length) return true;
+    if (
+      (key === "Undo" && !undo.current.length) ||
+      (key === "Redo" && !redo.current.length)
+    )
+      return true;
+    if (group === "Window" || group === "View" || group === "Help")
+      return false;
+    if (key === "Optimize" || key === "Search Graph") return frozen;
+    return readOnly;
+  }
   function apply() {
     play(false);
     if (node && !node.issue) {
@@ -411,7 +462,7 @@ function App() {
     },
     View: {
       "Fit canvas": fit,
-      "Toggle photos": () => view(!photos),
+      "Toggle photos": () => switchView(!photos),
       "Contact graph": () => contact(!contacts),
       "Snap to 5 px": () => snapping(!snap),
     },
@@ -467,9 +518,10 @@ function App() {
           a: menus.Edit["Select all"],
           "0": fit,
         };
-        if (action[e.key]) {
+        const k = e.key.toLowerCase();
+        if (action[k]) {
           e.preventDefault();
-          action[e.key]();
+          action[k]();
         }
       } else if (e.key === "Delete") remove();
       else if (e.key === "v") pick("Move");
@@ -627,11 +679,7 @@ function App() {
             {menu === name && (
               <div className="menu">
                 {Object.entries(items).map(([k, fn]) => (
-                  <button
-                    key={k}
-                    disabled={frozen && name !== "Window"}
-                    onClick={fn}
-                  >
+                  <button key={k} disabled={unavailable(name, k)} onClick={fn}>
                     {k}
                   </button>
                 ))}
@@ -645,7 +693,7 @@ function App() {
         <Copy className="logo" />
         <strong>InstaPacking</strong>
         <button
-          disabled={frozen}
+          disabled={readOnly}
           onClick={() => {
             let name = prompt("Project name", p.name);
             if (name) update({ name });
@@ -655,7 +703,10 @@ function App() {
           <ChevronDown />
         </button>
         <div className="switch">
-          <button className={!photos ? "on" : ""} onClick={() => view(false)}>
+          <button
+            className={!photos ? "on" : ""}
+            onClick={() => switchView(false)}
+          >
             <Grid2x2 />
             Wireframe
           </button>
@@ -666,21 +717,21 @@ function App() {
         </div>
         <button
           title="Undo"
-          disabled={!undo.current.length || frozen}
+          disabled={!undo.current.length || readOnly}
           onClick={() => back()}
         >
           <Undo2 />
         </button>
         <button
           title="Redo"
-          disabled={!redo.current.length || frozen}
+          disabled={!redo.current.length || readOnly}
           onClick={() => back(true)}
         >
           <Redo2 />
         </button>
         <button
           title="Solver settings"
-          disabled={frozen}
+          disabled={readOnly}
           onClick={() => modal("Solver settings")}
         >
           <Settings2 />
@@ -691,7 +742,8 @@ function App() {
         </select>
         <button
           className="raised"
-          disabled={frozen || !!bad || preview >= 0}
+          disabled={exportBlock}
+          title={hint || "Export " + (photos ? "photos" : "wireframe")}
           onClick={exportFile}
         >
           <Download />
@@ -714,7 +766,11 @@ function App() {
             </button>
           ))}
           <hr />
-          <button title="Import photos" onClick={() => images.current?.click()}>
+          <button
+            title="Import photos"
+            disabled={readOnly}
+            onClick={() => images.current?.click()}
+          >
             <ImagePlus />
           </button>
           <button
@@ -745,14 +801,14 @@ function App() {
                 <b>Layers</b>
                 <button
                   title="Add frame"
-                  disabled={frozen || fs.length >= 300}
+                  disabled={readOnly || fs.length >= 300}
                   onClick={() => add()}
                 >
                   <Plus />
                 </button>
                 <button
                   title="Remove selected"
-                  disabled={frozen}
+                  disabled={readOnly || ids.length === fs.length}
                   onClick={remove}
                 >
                   <Trash2 />
@@ -796,7 +852,7 @@ function App() {
                           {a.fixed ? "◆" : ""}
                         </button>
                         <button
-                          disabled={frozen}
+                          disabled={readOnly}
                           title="Toggle lock"
                           onClick={() => patch({ locked: !a.locked }, [j])}
                         >
@@ -813,7 +869,7 @@ function App() {
         )}
         <div className="center">
           <div className="bar">
-            <button disabled={frozen} onClick={menus.Layout["Canvas size"]}>
+            <button disabled={readOnly} onClick={menus.Layout["Canvas size"]}>
               {p.w} × {p.h} px
             </button>
             <small>{fs.length} frames</small>
@@ -849,13 +905,16 @@ function App() {
           />
           {photos && (
             <div className="film">
-              <button onClick={() => images.current?.click()}>
+              <button
+                disabled={readOnly}
+                onClick={() => images.current?.click()}
+              >
                 <ImagePlus />
                 Import
               </button>
               {p.pics.map((a, j) => (
                 <img
-                  draggable
+                  draggable={!readOnly}
                   onDragStart={(e) =>
                     e.dataTransfer.setData("text/plain", String(j))
                   }
@@ -879,7 +938,7 @@ function App() {
                   {ids.length > 1 ? ids.length + " frames" : "Frame " + (i + 1)}
                 </b>
                 <button
-                  disabled={frozen}
+                  disabled={readOnly}
                   onClick={() => patch({ locked: !f.locked })}
                 >
                   {f.locked ? <Lock /> : <Unlock />}
@@ -1019,7 +1078,15 @@ function App() {
                       {paused ? <Play /> : <Pause />}
                       {paused ? "Resume" : "Pause"}
                     </button>
-                    <button onClick={stop}>Stop</button>
+                    <button
+                      onClick={() => {
+                        stop();
+                        inspect(-1);
+                        msg("Stopped · original layout kept");
+                      }}
+                    >
+                      Stop
+                    </button>
                   </>
                 ) : (
                   <button className="green" disabled={busy} onClick={optimize}>
@@ -1033,7 +1100,10 @@ function App() {
         )}
       </div>
       {height > 0 && (
-        <div className="dock" style={{ height }}>
+        <div
+          className="dock"
+          style={{ height: idle ? 36 : height, maxHeight: "40vh" }}
+        >
           <div
             className="horizontal"
             onPointerDown={(e) => split(e, "bottom")}
@@ -1053,6 +1123,7 @@ function App() {
                 onClick={() => {
                   show(t);
                   if (t === "Search Graph") resize(Math.max(280, height));
+                  else if (idle) resize(184);
                 }}
               >
                 {t}
@@ -1063,7 +1134,10 @@ function App() {
               <ChevronDown />
             </button>
           </div>
-          <div className="analysis">
+          <div
+            className="analysis"
+            style={idle ? { display: "none" } : undefined}
+          >
             {tab === "Runs" ? (
               <section className="log">
                 Session comparisons · wall time includes pauses
@@ -1079,7 +1153,9 @@ function App() {
                 <b>
                   {node
                     ? "#" + (preview >= 0 ? preview : best) + " " + node.op
-                    : "Best #" + best}
+                    : best < 0
+                      ? "No valid candidate"
+                      : "Best #" + best}
                 </b>
                 <small>
                   {nodes[preview >= 0 ? preview : best]?.issue ||
@@ -1088,11 +1164,15 @@ function App() {
                         "—")}
                 </small>
                 <input
+                  aria-label="Search iteration"
                   type="range"
                   min="0"
                   max={nodes.length - 1}
                   value={preview >= 0 ? preview : Math.max(0, best)}
-                  onChange={(e) => inspect(+e.target.value)}
+                  onChange={(e) => {
+                    play(false);
+                    inspect(+e.target.value);
+                  }}
                 />
                 <div>
                   <button
@@ -1105,7 +1185,15 @@ function App() {
                   >
                     {playing ? <Pause /> : <Play />}
                   </button>
-                  <button onClick={() => inspect(best)}>Best</button>
+                  <button
+                    disabled={best < 0}
+                    onClick={() => {
+                      play(false);
+                      inspect(best);
+                    }}
+                  >
+                    Best
+                  </button>
                   <button
                     disabled={frozen || !node || !!node.issue}
                     onClick={apply}
@@ -1128,9 +1216,9 @@ function App() {
       )}
       <footer>
         <button onClick={menus.Window["Toggle analysis"]}>Analysis</button>
-        <span>{status}</span>
+        <span role="status">{status}</span>
         <b />
-        <span className="warn">{bad}</span>
+        <span className="warn">{hint}</span>
         {((100 * fs.reduce((s, a) => s + a.w * a.h, 0)) / (p.w * p.h)).toFixed(
           1,
         )}

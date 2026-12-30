@@ -56,7 +56,8 @@ export function Board({
       return;
     }
     if (disabled) return;
-    let multi = e.shiftKey || e.ctrlKey;
+    if (e.button !== 0) return;
+    let multi = (e.shiftKey && mode !== "Resize") || e.ctrlKey;
     if (multi || !ids.includes(i)) select(i, multi);
     if (multi) return;
     let f = fs[i],
@@ -69,16 +70,41 @@ export function Board({
         dy = q.y - s.y,
         c = Math.cos(rad(f.angle)),
         sn = Math.sin(rad(f.angle));
-      if (Math.hypot(dx, dy) < 1) return;
+      if (Math.hypot(dx, dy) < 1) {
+        next = undefined;
+        setDraft(undefined);
+        return;
+      }
       next = fs.map((b, j) => {
         if (j !== i && !(mode === "Move" && ids.includes(i) && ids.includes(j)))
           return b;
         if (mode === "Crop") {
-          let clamp = (v: number) => Math.max(0, Math.min(1, v));
+          const photo = p.pics[b.pic];
+          if (!photos || !photo) return b;
+          const bounds = box(b, photo.r);
+          const width = b.upright
+            ? Math.abs(c) * b.w + Math.abs(sn) * b.h
+            : b.w;
+          const height = b.upright
+            ? Math.abs(sn) * b.w + Math.abs(c) * b.h
+            : b.h;
+          function pan(value: number, delta: number, overflow: number) {
+            return overflow > 1e-6
+              ? Math.max(0, Math.min(1, value - delta / overflow))
+              : value;
+          }
           return {
             ...b,
-            u: clamp(b.u - (b.upright ? dx : c * dx + sn * dy) / b.w),
-            v: clamp(b.v - (b.upright ? dy : c * dy - sn * dx) / b.h),
+            u: pan(
+              b.u,
+              b.upright ? dx : c * dx + sn * dy,
+              bounds.width - width,
+            ),
+            v: pan(
+              b.v,
+              b.upright ? dy : c * dy - sn * dx,
+              bounds.height - height,
+            ),
           };
         }
         if (b.locked) return b;
@@ -108,7 +134,7 @@ export function Board({
       () => {
         window.removeEventListener("pointermove", move);
         setDraft(undefined);
-        if (next) change(next);
+        if (next?.some((v, j) => v !== fs[j])) change(next);
       },
       { once: true },
     );

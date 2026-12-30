@@ -136,9 +136,9 @@ const db = new Promise<IDBDatabase>((resolve, reject) => {
   req.onsuccess = () => resolve(req.result);
   req.onerror = () => reject(req.error);
 });
-export async function autosave(p: P) {
+export async function autosave(p: P, photos: boolean) {
   let tx = (await db).transaction("projects", "readwrite");
-  tx.objectStore("projects").put(p, "latest");
+  tx.objectStore("projects").put({ ...p, photoView: photos }, "latest");
   return new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
@@ -149,8 +149,10 @@ export async function restore() {
     .transaction("projects")
     .objectStore("projects")
     .get("latest");
-  return new Promise<P>((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  return new Promise<(P & { photoView?: boolean }) | undefined>(
+    (resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    },
+  );
 }
