@@ -57,10 +57,34 @@ export function project(n = 74, w = 1080, h = 1920) {
       w: size,
       h: size,
     })),
-    pics: [] as { src: string; thumb: string; r: number; name: string }[],
+    pics: [] as { src: Blob; thumb: string; r: number; name: string }[],
   };
 }
 export type P = ReturnType<typeof project>;
+export function snapshot(
+  initial: F[],
+  node: Omit<NodeData, "fs">,
+  poses: Float64Array,
+): NodeData {
+  return {
+    ...node,
+    get fs() {
+      const frames = initial.slice();
+      for (let i = 0; i < poses.length; i += 6) {
+        const j = poses[i];
+        frames[j] = {
+          ...initial[j],
+          x: poses[i + 1],
+          y: poses[i + 2],
+          w: poses[i + 3],
+          h: poses[i + 4],
+          angle: poses[i + 5],
+        };
+      }
+      return frames;
+    },
+  };
+}
 export type NodeData = {
   fs: F[];
   parent: number;

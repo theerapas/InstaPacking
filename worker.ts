@@ -121,7 +121,7 @@ self.onmessage = async ({ data: p }: { data: P }) => {
     for (let i = 0; i <= p.steps; i++) {
       if (i % 4 === 0) await new Promise((r) => setTimeout(r, 12));
       while (paused) await new Promise((r) => setTimeout(r, 50));
-      let fs = state.map((f) => ({ ...f })),
+      let fs = state.slice(),
         op = "Starting layout",
         parent = current,
         ok = true;
@@ -150,7 +150,7 @@ self.onmessage = async ({ data: p }: { data: P }) => {
         ok = false;
       } else if (local) {
         let k = Math.floor(rand() * n),
-          f = fs[k],
+          f = (fs[k] = { ...fs[k] }),
           t = 1 - i / p.steps;
         op = "Move #" + (k + 1);
         if (
@@ -284,10 +284,28 @@ self.onmessage = async ({ data: p }: { data: P }) => {
         state = winner;
         last = peak;
       }
-      function send(node: NodeData) {
-        self.postMessage({ node, best, i });
+      function send(node: Omit<NodeData, "fs">) {
+        // Keep snapshots independent of search depth. Transfer only changed
+        // poses, never duplicate immutable constraints and photo settings.
+        const changes: number[] = [];
+        fs.forEach(({ x, y, w, h, angle }, j) => {
+          const a = p.fs[j];
+          if (
+            x !== a.x ||
+            y !== a.y ||
+            w !== a.w ||
+            h !== a.h ||
+            angle !== a.angle
+          )
+            changes.push(j, x, y, w, h, angle);
+        });
+        const poses = new Float64Array(changes);
+        self.postMessage(
+          { node, poses, best, i },
+          { transfer: [poses.buffer] },
+        );
       }
-      send({ fs, parent, op, score, coverage, accepted, issue: problem });
+      send({ parent, op, score, coverage, accepted, issue: problem });
     }
   } catch (e) {
     self.postMessage({ error: String(e) });

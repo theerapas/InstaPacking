@@ -26,22 +26,23 @@ async function memory(label) {
     "KiB backing",
   );
 }
-async function save() {
+async function downloadProject() {
   await click("File");
   const [d] = await Promise.all([
     page.waitForEvent("download"),
     click("Save project"),
   ]);
-  return JSON.parse(await fs.readFile(await d.path(), "utf8"));
+  return fs.readFile(await d.path());
+}
+async function save() {
+  return JSON.parse(await downloadProject());
 }
 async function open(p) {
-  await page
-    .locator("input[accept*=instapacking]")
-    .setInputFiles({
-      name: "test.instapacking",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(p)),
-    });
+  await page.locator("input[accept*=instapacking]").setInputFiles({
+    name: "test.instapacking",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(p)),
+  });
   await page.getByText(p.name, { exact: true }).first().waitFor();
 }
 async function solve(p) {
@@ -99,7 +100,8 @@ try {
   await page.locator(".film img").nth(11).waitFor();
   await page.getByText("Saved locally").waitFor();
   await memory("After import");
-  const saved = await save();
+  const raw = await downloadProject();
+  const saved = JSON.parse(raw);
   for (let i = 0; i < files.length; i++)
     assert.ok(
       files[i].buffer.equals(
@@ -109,6 +111,21 @@ try {
   await page.reload();
   await page.getByText("Recovered local project").waitFor();
   await memory("Recovered");
+  assert.deepEqual((await save()).pics, saved.pics);
+  await page
+    .locator("input[accept*=instapacking]")
+    .setInputFiles({
+      name: "batch.instapacking",
+      mimeType: "application/json",
+      buffer: raw,
+    });
+  await page
+    .getByText("Wireframe", { exact: true })
+    .locator("..")
+    .locator("button.on")
+    .filter({ hasText: "Wireframe" })
+    .waitFor();
+  assert.deepEqual((await save()).pics, saved.pics);
   await open({ ...saved, name: "Reopened" });
   await click("Photos");
   const [d] = await Promise.all([

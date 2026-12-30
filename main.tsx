@@ -30,8 +30,24 @@ import {
   ChevronDown,
   Settings2,
 } from "lucide-react";
-import { project, issue, shape, type F, type P, type NodeData } from "./model";
-import { photo, render, parse, download, autosave, restore } from "./io";
+import {
+  project,
+  issue,
+  shape,
+  snapshot,
+  type F,
+  type P,
+  type NodeData,
+} from "./model";
+import {
+  photo,
+  render,
+  parse,
+  portable,
+  download,
+  autosave,
+  restore,
+} from "./io";
 import { Board } from "./board";
 import { Graph } from "./graphs";
 import "./style.css";
@@ -311,10 +327,7 @@ function App() {
     if (readOnly) return;
     task(async () => {
       msg("Saving project…");
-      download(
-        new Blob([JSON.stringify(p)], { type: "application/json" }),
-        p.name + ".instapacking",
-      );
+      download(await portable(p), p.name + ".instapacking");
       msg("Project downloaded");
     });
   }
@@ -356,7 +369,7 @@ function App() {
         stop();
         return;
       }
-      data.push(d.node);
+      data.push(snapshot(initial, d.node, d.poses));
       if (d.i % 4 === 0 || d.i === p.steps) {
         trace(data.slice());
         mark(d.best);
@@ -650,7 +663,7 @@ function App() {
         accept=".instapacking,.json"
         onChange={(e) => {
           let a = e.target.files?.[0];
-          if (a) task(async () => reset(parse(await a.text())));
+          if (a) task(async () => reset(await parse(a)));
           e.target.value = "";
         }}
       />

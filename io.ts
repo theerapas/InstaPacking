@@ -6,31 +6,85 @@ export function download(blob: Blob, name: string) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
-async function load(src: string) {
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  return img;
-}
-export async function photo(file: File) {
-  let src = await new Promise<string>((resolve, reject) => {
+function dataURL(file: Blob) {
+  return new Promise<string>((resolve, reject) => {
     let reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
-  let img = await load(src),
-    r = img.width / img.height,
-    canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(Math.min(512, 512 * r)));
-  canvas.height = Math.max(1, Math.round(Math.min(512, 512 / r)));
-  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return {
-    src,
-    thumb: canvas.toDataURL("image/webp", 0.88),
-    r,
-    name: file.name,
-  };
+}
+export async function photo(file: File) {
+  // Own a binary snapshot even if the user subsequently moves the source file.
+  const src = await new Response(file).blob();
+  const img = await createImageBitmap(src);
+  const canvas = document.createElement("canvas");
+  try {
+    const r = img.width / img.height,
+      side = 320;
+    canvas.width = Math.max(1, Math.round(Math.min(side, side * r)));
+    canvas.height = Math.max(1, Math.round(Math.min(side, side / r)));
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return {
+      src,
+      thumb: canvas.toDataURL("image/webp", 0.88),
+      r,
+      name: file.name,
+    };
+  } finally {
+    img.close();
+    canvas.width = 0;
+  }
+}
+// One photo per line keeps JSON interoperability without a project-sized
+// base64 string. Blob parts can be released or spooled by the browser.
+const prefix = '{"pics":[\n';
+export async function portable({ pics, ...metadata }: P) {
+  const parts: BlobPart[] = [prefix];
+  for (const [i, pic] of pics.entries()) {
+    const record = JSON.stringify({ ...pic, src: await dataURL(pic.src) });
+    parts.push(new Blob([i ? "," : "", record, "\n"]));
+  }
+  parts.push("]," + JSON.stringify(metadata).slice(1));
+  return new Blob(parts, { type: "application/json" });
+}
+const imageType = /^data:image\/(png|jpeg|webp|gif|avif);base64,/;
+function binary(src: string) {
+  if (typeof src !== "string" || !imageType.test(src))
+    throw Error("Invalid project photo");
+  const bytes = atob(src.slice(src.indexOf(",") + 1));
+  const array = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) array[i] = bytes.charCodeAt(i);
+  return new Blob([array], { type: src.slice(5, src.indexOf(";")) });
+}
+async function readProject(file: File) {
+  if ((await file.slice(0, prefix.length).text()) !== prefix)
+    return JSON.parse(await file.text());
+  const reader = file
+    .slice(prefix.length)
+    .stream()
+    .pipeThrough(new TextDecoderStream())
+    .getReader();
+  let tail = "";
+  const pics = [];
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (tail + value).split("\n");
+      tail = lines.pop()!;
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const pic = JSON.parse(line.replace(/^,/, ""));
+        pic.src = binary(pic.src);
+        pics.push(pic);
+      }
+    }
+    if (!tail.startsWith("],")) throw Error("Incomplete project");
+    return { ...JSON.parse("{" + tail.slice(2)), pics };
+  } finally {
+    await reader.cancel();
+  }
 }
 export async function render(p: P, photos: boolean, format: string) {
   const bad = issue(p);
@@ -53,7 +107,12 @@ export async function render(p: P, photos: boolean, format: string) {
       c.clip();
       if (f.upright) c.rotate(-rad(f.angle));
       let b = box(f, pic.r);
-      c.drawImage(await load(pic.src), b.x, b.y, b.width, b.height);
+      const bitmap = await createImageBitmap(pic.src);
+      try {
+        c.drawImage(bitmap, b.x, b.y, b.width, b.height);
+      } finally {
+        bitmap.close();
+      }
     } else {
       c.strokeStyle = c.fillStyle = p.bg === "#ffffff" ? "#222" : "#999";
       c.lineWidth = 2;
@@ -68,11 +127,12 @@ export async function render(p: P, photos: boolean, format: string) {
   let blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/" + format, 0.96),
   );
+  canvas.width = 0;
   if (!blob) throw Error("Image too large");
   download(blob, p.name + "." + format);
 }
-export function parse(raw: string): P {
-  const p = JSON.parse(raw),
+export async function parse(file: File): Promise<P> {
+  const p = await readProject(file),
     nums = (x: any) => typeof x === "number" && Number.isFinite(x);
   if (
     !p ||
@@ -102,11 +162,9 @@ export function parse(raw: string): P {
     !Array.isArray(p.pics) ||
     p.pics.some(
       (a: any) =>
-        ![a.src, a.thumb].every(
-          (s) =>
-            typeof s === "string" &&
-            /^data:image\/(png|jpeg|webp|gif|avif);base64,/.test(s),
-        ) ||
+        (!(a.src instanceof Blob) && typeof a.src !== "string") ||
+        typeof a.thumb !== "string" ||
+        !imageType.test(a.thumb) ||
         !nums(a.r) ||
         a.r <= 0 ||
         typeof a.name !== "string",
@@ -128,6 +186,8 @@ export function parse(raw: string): P {
     )
   )
     throw Error("Invalid project file");
+  for (const pic of p.pics)
+    if (typeof pic.src === "string") pic.src = binary(pic.src);
   return p;
 }
 const db = new Promise<IDBDatabase>((resolve, reject) => {
@@ -151,7 +211,15 @@ export async function restore() {
     .get("latest");
   return new Promise<(P & { photoView?: boolean }) | undefined>(
     (resolve, reject) => {
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        try {
+          for (const pic of req.result?.pics ?? [])
+            if (typeof pic.src === "string") pic.src = binary(pic.src);
+          resolve(req.result);
+        } catch (e) {
+          reject(e);
+        }
+      };
       req.onerror = () => reject(req.error);
     },
   );
