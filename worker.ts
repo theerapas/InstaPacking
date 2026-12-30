@@ -37,9 +37,10 @@ if(i>3){
 for(let j=n-1;j>0;j--){let k=Math.floor(rand()*(j+1));[order[j],order[k]]=[order[k],order[j]]}
 for(let f of fs)if(!f.locked&&rand()<.12)f.angle=angle()
 }
-const a=new Float64Array(api.memory.buffer,api.buffer(),11*n)
+let a=new Float64Array(api.memory.buffer,api.buffer(),11*n)
 order.forEach((j,k)=>{let f=fs[j];a.set([f.x,f.y,f.w,f.h,f.angle,+f.locked,+f.fixed,f.ratio,f.weight,f.min,f.max],11*k)})
 ok=api.pack(n,p.w,p.h,p.m,p.g,mode)
+a=new Float64Array(api.memory.buffer,api.buffer(),11*n)
 if(ok)order.forEach((j,k)=>{let f=fs[j];[f.x,f.y,f.w,f.h]=a.slice(k*11,k*11+4)})
 }
 let problem=ok?issue(p,fs):'Placement failed'
@@ -60,4 +61,5 @@ if(improved)winner=fs
 }catch(e){self.postMessage({error:String(e)})}
 
 }
+
 
