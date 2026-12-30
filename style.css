@@ -532,3 +532,46 @@ article {
   max-height: 92vh;
   overflow: auto;
 }
+
+.lab {
+  background: #292929;
+  height: 100vh;
+  overflow: auto;
+}
+.bench {
+  display: grid;
+  grid-template-columns: 260px 1fr 290px;
+  height: calc(100vh - 46px);
+  min-width: 860px;
+}
+.bench section {
+  background: #363636;
+  padding: 24px 18px;
+  line-height: 1.6;
+  overflow: auto;
+}
+.bench > svg {
+  background: #191919;
+  margin: auto;
+  width: min(calc(100% - 54px), 80vh);
+  aspect-ratio: 1;
+}
+.bench h1,
+.verified {
+  color: #94db9d;
+  font-variant-numeric: tabular-nums;
+}
+.bench button {
+  margin: 22px 0 12px;
+  width: 100%;
+}
+.bench select,
+.bench input {
+  width: 110px;
+}
+.bench input[type="file"] {
+  width: 150px;
+}
+.bench hr {
+  margin: 25px 0;
+}

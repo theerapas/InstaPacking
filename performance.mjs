@@ -70,6 +70,11 @@ try {
   await solve(diagonal);
   const result = await save();
   console.log("angle", result.fs[0].angle);
+  await page.getByTitle("Solver settings").click();
+  const stall = page.locator("article").getByLabel("Stall steps (0 disables)");
+  await stall.fill("0");
+  await stall.press("Enter");
+  await click("Close");
   await solve({ ...base, name: "Story trace", steps: 400, rotation: "Free" });
   await memory("74 frames after 400 steps");
   await open({ ...base, name: "Photo batch", fs: base.fs.slice(0, 12) });

@@ -5,12 +5,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "npm run build && cargo test && node smoke.mjs && node journey.mjs",
+    "test": "npm run build && cargo test && node benchmark.mjs && node lab-test.mjs && node smoke.mjs && node journey.mjs",
     "wasm": "cargo build --release --lib --target wasm32-unknown-unknown",
     "predev": "npm run wasm",
     "prebuild": "npm run wasm",
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort --open",
-    "benchmark": "npm run wasm && node benchmark.mjs"
+    "benchmark": "npm run wasm && node benchmark.mjs",
+    "hunt": "cargo build --release --bin hunt && node hunt.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.562.0",

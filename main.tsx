@@ -51,6 +51,7 @@ import {
 import { Board } from "./board";
 import { Graph } from "./graphs";
 import "./style.css";
+import Lab from "./Lab";
 function Num({
   label,
   value,
@@ -132,12 +133,14 @@ function App() {
     worker = useRef<Worker | null>(null),
     file = useRef<HTMLInputElement>(null),
     images = useRef<HTMLInputElement>(null);
+  const [lab, setLab] = useState(false);
   const [home, welcome] = useState(true),
     [recent, remember] = useState(false),
     [automatic, auto] = useState(true),
     [seconds, timeout] = useState(5),
     [stall, stagnation] = useState(100),
     [pending, start] = useState(false),
+    [rotation, rotateNew] = useState("Off"),
     [title, nameProject] = useState("Untitled");
   useEffect(() => {
     if (pending && !busy) {
@@ -193,6 +196,12 @@ function App() {
     msg("Ready");
   }
   function update(a: Partial<P>) {
+    if (running && preview < 0) {
+      stop();
+      commit({ ...p, fs: best >= 0 ? nodes[best].fs : p.fs, ...a });
+      msg("Search interrupted · Optimize after editing");
+      return;
+    }
     if (!readOnly) commit({ ...p, ...a });
   }
   function patch(a: Partial<F>, list = ids) {
@@ -487,6 +496,7 @@ function App() {
   const menus: Record<string, Record<string, () => void>> = {
     File: {
       "New project": () => modal("New project"),
+      "Packing Lab": () => setLab(true),
       "Open project": () => file.current?.click(),
       "Save project": saveFile,
       "Import photos": () => images.current?.click(),
@@ -544,6 +554,7 @@ function App() {
       }
       if (
         home ||
+        lab ||
         frozen ||
         dialog ||
         /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName)
@@ -695,6 +706,7 @@ function App() {
       )}
     </>
   );
+  if (lab) return <Lab close={() => setLab(false)} />;
   return (
     <main
       onPointerDownCapture={(e) => {
@@ -747,6 +759,9 @@ function App() {
             <h1>Start a project</h1>
             <p>Arrange photos now or design a layout with empty frames.</p>
             <div className="choices">
+              <button disabled={frozen} onClick={() => setLab(true)}>
+                Packing Lab
+              </button>
               <button
                 className="green"
                 disabled={frozen}
@@ -1003,7 +1018,9 @@ function App() {
                 >
                   {p.w} × {p.h} px
                 </button>
-                <small>{fs.length} frames</small>
+                <small>
+                  {fs.length} {fs.length === 1 ? "frame" : "frames"}
+                </small>
                 <b />
                 <button title="Fit" onClick={fit}>
                   <Maximize />
@@ -1031,7 +1048,7 @@ function App() {
                   assign,
                 }}
                 p={{ ...p, fs }}
-                disabled={frozen || preview >= 0}
+                disabled={busy || preview >= 0}
                 change={(fs) => update({ fs })}
               />
               {photos && (
@@ -1080,7 +1097,7 @@ function App() {
                       {f.locked ? <Lock /> : <Unlock />}
                     </button>
                   </div>
-                  <fieldset disabled={frozen || preview >= 0}>
+                  <fieldset disabled={busy || preview >= 0}>
                     <details open>
                       <summary>Constraints</summary>
                       {check("Lock position and size", f.locked, (locked) =>
@@ -1420,6 +1437,12 @@ function App() {
                       max={300}
                       on={(n) => countSet(Math.round(n))}
                     />
+                    {opts(
+                      "Rotation",
+                      rotation,
+                      ["Off", "Free", "Limited", "45°", "90°"],
+                      rotateNew,
+                    )}
                     {check("Automatically optimize", automatic, auto)}
                     {automatic && budget}
                   </>
@@ -1433,6 +1456,8 @@ function App() {
                     className="raised"
                     key={label}
                     onClick={() => {
+                      if (dialog === "New project")
+                        rotateNew(w === h && automatic ? "Free" : "Off");
                       widthSet(+w);
                       highSet(+h);
                     }}
@@ -1461,6 +1486,7 @@ function App() {
                         ? {
                             ...project(count, width, high),
                             name: title.trim() || "Untitled",
+                            rotation,
                             steps: automatic ? 1000 : 120,
                           }
                         : { ...p, w: width, h: high },

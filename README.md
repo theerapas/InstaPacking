@@ -22,7 +22,7 @@ The worker transfers changed frame poses as binary arrays relative to the run in
 
 ## Using the editor
 
-- File → New project sets the count (1–300) and Story, Post, Square or custom pixel dimensions. The opening story has 74 frames. Fit resets pan and zoom. The zoom percentage is relative to fit.
+- File → New project sets the count (1–300) and Story, Post, Square or custom pixel dimensions. The dialog proposes 74 frames. The Square preset enables Free rotation when automatic optimization is on. Fit resets pan and zoom. The zoom percentage is relative to fit.
 - Shift-click three layers, set W and H to 300 and choose Optimize. Entering either dimension fixes the size. X and Y are center coordinates. Lock freezes pose during search. An exact size can still move.
 - Drag frames, the round rotation handle or the square resize handle. Shift while resizing preserves proportions. Middle drag pans. The magnet snaps to five units. Network overlays close neighbors.
 - Import or drop images. The editor greedily matches available photos by aspect ratio. Click a filmstrip image to swap it into the selection. Use Crop and zoom for framing. Original and Controlled shapes require another optimization after assignment. Controlled limits aspect ratio crop at default zoom with the image rotating with its frame. Manual zoom, upright clipping or exact-size overrides can crop further.
@@ -72,3 +72,19 @@ Hybrid with Free rotation on an equal-weight square project periodically tries t
 Use Node 24. Run npm run benchmark and node verify.mjs path/to/result.pack. The first line is count, seed and side as integers. Each next line is centered x, y and tangent of half-angle. Divide side, x, y and tangent by 10^14. The independent BigInt verifier obtains exact rational sine and cosine via the half-angle identities, tests all boundary inequalities and checks separating axes of both squares for every pair. Touching is permitted. It certifies this rounded witness only. It proves neither optimality nor novelty.
 
 The offline reference subset in certificate.ts is rounded from https://kingbird.myphotos.cc/packing/squares_in_squares.html and https://squaremath.org/cases/74.html . Refresh before any claim. Smaller sides are better. Compare with the same count, equal unit squares, no margin and no spacing. Share only verified coordinates and reproduction details after independent review. Nothing is submitted automatically.
+
+## M4 · Packing Lab and native runs
+
+Open Packing Lab from the welcome screen or File. Choose 1–300 unit squares, a worker count and next seed. Start search runs continuously until paused. The browser checks every completed candidate with the independent certificate code. It checkpoints per count after a complete batch in local storage. Browser throttling and tab closure can interrupt work. Inspect .pack checks a native or exported result for the selected count and adopts it if better. Export certificate saves the current witness. Local best and reference numbers are separate. No photos are used in this mode.
+
+From the project directory run the following with Node 24 and Cargo.
+
+```powershell
+npm.cmd run hunt -- 17,74 2 10 1
+npm.cmd run hunt -- 17,74 2 0 1
+node verify.mjs experiments/best-17.pack experiments/best-74.pack
+```
+
+Arguments are counts, parallel Rust processes, additional rounds and first seed. Each round runs one seed per process per count. Zero rounds means continuous. Type pause, resume or stop followed by Enter. Control takes effect between batches. The Node coordinator sends only counts and seeds to Rust, checks all outputs and replaces the per-count best file before advancing the checkpoint. Relaunch with the same counts and first seed to resume. Only run one native coordinator per workspace at a time. Experiments are ignored by Git. Browser and native checkpoints are separate. Floating point paths can diverge across targets or compilers, so retain the certificate as primary evidence.
+
+`example-17.pack` is an independently generated Windows native witness from seed 1106, side 4.68065411372426. Verify with node verify.mjs example-17.pack. It is a test fixture and does not beat the published reference.

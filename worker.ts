@@ -182,7 +182,9 @@ self.onmessage = async ({
           ...f,
           x: p.w / 2 + pitch * pose[j * 3],
           y: p.h / 2 + pitch * pose[j * 3 + 1],
-          angle: (pose[j * 3 + 2] * 180) / Math.PI,
+          angle:
+            (pose[j * 3 + 2] / Math.PI) * 180 -
+            90 * Math.round((pose[j * 3 + 2] * 2) / Math.PI),
           w: pitch - p.g,
           h: pitch - p.g,
         }));

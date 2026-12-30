@@ -3,3 +3,4 @@ dist/
 target/
 *.local
 screens/
+experiments/

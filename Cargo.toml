@@ -2,6 +2,7 @@
 name="packing"
 version="0.1.0"
 edition="2021"
+default-run="packing-bench"
 [lib]
 crate-type=["cdylib","rlib"]
 
