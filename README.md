@@ -66,3 +66,9 @@ Start with New layout, From photos (Story), Open project or Resume. The welcome 
 ## M2 · Equal-square search
 
 Hybrid with Free rotation on an equal-weight square project periodically tries the same Rust compression solver as the lab, allowing a uniform gap. For a strict mathematical comparison use the lab. Each seed tries randomized grid or scattered starts, joint center and angle optimization, decreasing pressure, and annealed cluster rotations. The L-BFGS implementation uses squared penetration and boundary penalties with piecewise gradients. Final center expansion and recentering repair numerical overlaps. The grid remains a fallback.
+
+## M3 · Certificates and comparison
+
+Use Node 24. Run npm run benchmark and node verify.mjs path/to/result.pack. The first line is count, seed and side as integers. Each next line is centered x, y and tangent of half-angle. Divide side, x, y and tangent by 10^14. The independent BigInt verifier obtains exact rational sine and cosine via the half-angle identities, tests all boundary inequalities and checks separating axes of both squares for every pair. Touching is permitted. It certifies this rounded witness only. It proves neither optimality nor novelty.
+
+The offline reference subset in certificate.ts is rounded from https://kingbird.myphotos.cc/packing/squares_in_squares.html and https://squaremath.org/cases/74.html . Refresh before any claim. Smaller sides are better. Compare with the same count, equal unit squares, no margin and no spacing. Share only verified coordinates and reproduction details after independent review. Nothing is submitted automatically.
