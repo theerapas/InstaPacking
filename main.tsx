@@ -132,6 +132,19 @@ function App() {
     worker = useRef<Worker | null>(null),
     file = useRef<HTMLInputElement>(null),
     images = useRef<HTMLInputElement>(null);
+  const [home, welcome] = useState(true),
+    [recent, remember] = useState(false),
+    [automatic, auto] = useState(true),
+    [seconds, timeout] = useState(5),
+    [stall, stagnation] = useState(100),
+    [pending, start] = useState(false),
+    [title, nameProject] = useState("Untitled");
+  useEffect(() => {
+    if (pending && !busy) {
+      start(false);
+      optimize();
+    }
+  }, [pending, busy]);
   const frozen = busy || running || !ready;
   const readOnly = frozen || preview >= 0;
   // Clearing a stale trace during an edit must not rescale the canvas.
@@ -144,6 +157,7 @@ function App() {
     restore()
       .then((a) => {
         if (a) {
+          remember(true);
           const { photoView, ...rest } = a;
           set(rest);
           view(photoView ?? a.pics.length > 0);
@@ -154,7 +168,7 @@ function App() {
       .finally(() => init(true));
   }, []);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || home) return;
     save("Saving…");
     let t = setTimeout(
       () =>
@@ -164,7 +178,7 @@ function App() {
       450,
     );
     return () => clearTimeout(t);
-  }, [p, ready, photos]);
+  }, [p, ready, photos, home]);
   function clear() {
     play(false);
     trace([]);
@@ -196,6 +210,7 @@ function App() {
     setOffset([0, 0]);
   }
   function reset(q: P) {
+    welcome(false);
     commit(q);
     resize(36);
     sel([0]);
@@ -279,7 +294,11 @@ function App() {
   function importPhotos(files: File[]) {
     if (!files.length || readOnly) return;
     task(async () => {
-      let pics = p.pics.slice(),
+      if (home && files.length > 300) {
+        msg("Choose up to 300 photos");
+        return;
+      }
+      let pics = home ? [] : p.pics.slice(),
         skipped = 0;
       for (const [i, file] of files.entries()) {
         msg("Reading photo " + (i + 1) + " / " + files.length);
@@ -291,15 +310,18 @@ function App() {
           skipped++;
         }
       }
-      if (pics.length === p.pics.length) {
+      if (pics.length === (home ? 0 : p.pics.length)) {
         msg("No readable photos · " + skipped + " skipped");
         return;
       }
-      let q = { ...p, pics },
+      const base = home
+        ? { ...project(pics.length, width, high), name: title }
+        : p;
+      let q = { ...base, pics },
         unused = pics
           .map((_, i) => i)
-          .filter((i) => !p.fs.some((f) => f.pic === i));
-      q.fs = p.fs.map((f) => {
+          .filter((i) => !base.fs.some((f) => f.pic === i));
+      q.fs = base.fs.map((f) => {
         if (f.pic >= 0 || !unused.length) return f;
         let j = unused.reduce((a, b) =>
           Math.abs(Math.log(pics[b].r / (f.w / f.h))) <
@@ -310,7 +332,10 @@ function App() {
         unused.splice(unused.indexOf(j), 1);
         return shape(q, { ...f, pic: j });
       });
-      commit(q);
+      if (home) {
+        reset(q);
+        start(automatic);
+      } else commit(q);
       view(true);
       msg(
         files.length -
@@ -370,11 +395,11 @@ function App() {
         return;
       }
       data.push(snapshot(initial, d.node, d.poses));
-      if (d.i % 4 === 0 || d.i === p.steps) {
+      if (d.i % 4 === 0 || d.done) {
         trace(data.slice());
         mark(d.best);
       }
-      if (d.i === p.steps) {
+      if (d.done) {
         record((old) =>
           [
             p.method +
@@ -405,7 +430,7 @@ function App() {
         inspect(-1);
         if (d.best >= 0) {
           commit({ ...p, fs: data[d.best].fs }, true);
-          msg("Best layout applied · #" + d.best);
+          msg("Best layout applied · #" + d.best + " · " + d.done);
         } else
           msg(
             p.method === "Diamond"
@@ -414,7 +439,7 @@ function App() {
           );
       }
     };
-    w.postMessage({ ...p, fs: initial, pics: [] });
+    w.postMessage({ ...p, fs: initial, pics: [], seconds, stall });
   }
   function togglePause() {
     worker.current?.postMessage(!paused);
@@ -518,6 +543,7 @@ function App() {
         inspect(-1);
       }
       if (
+        home ||
         frozen ||
         dialog ||
         /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement).tagName)
@@ -594,6 +620,27 @@ function App() {
     Rotate: RotateCw,
     Crop,
   };
+  const budget = (
+    <>
+      <Num
+        label="Time limit (seconds)"
+        min={1}
+        max={600}
+        value={seconds}
+        on={timeout}
+      />
+      <Num
+        label="Stall steps (0 disables)"
+        max={1000}
+        value={stall}
+        on={(n) => stagnation(Math.round(n))}
+      />
+      <small>
+        Recommended 5 seconds or 100 steps without improvement. The iteration
+        cap also applies.
+      </small>
+    </>
+  );
   const settings = (
     <>
       {opts(
@@ -642,6 +689,7 @@ function App() {
         max={100}
         on={(tolerance) => update({ tolerance })}
       />
+      {budget}
       {check("Allow temporary conflicts", p.relax, (relax) =>
         update({ relax }),
       )}
@@ -649,6 +697,18 @@ function App() {
   );
   return (
     <main
+      onPointerDownCapture={(e) => {
+        if (
+          running &&
+          preview < 0 &&
+          (e.target as HTMLElement).closest(".body") &&
+          !(e.target as HTMLElement).closest(".primary")
+        ) {
+          stop();
+          if (best >= 0) commit({ ...p, fs: nodes[best].fs });
+          msg("Search interrupted · Optimize after editing");
+        }
+      }}
       onClick={() => open("")}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -678,565 +738,648 @@ function App() {
           e.target.value = "";
         }}
       />
-      <nav>
-        {Object.entries(menus).map(([name, items]) => (
-          <div key={name}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                open(menu === name ? "" : name);
-              }}
-            >
-              {name}
-            </button>
-            {menu === name && (
-              <div className="menu">
-                {Object.entries(items).map(([k, fn]) => (
-                  <button key={k} disabled={unavailable(name, k)} onClick={fn}>
-                    {k}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        <small>{saved}</small>
-      </nav>
-      <header>
-        <Copy className="logo" />
-        <strong>InstaPacking</strong>
-        <button
-          disabled={readOnly}
-          onClick={() => {
-            let name = prompt("Project name", p.name);
-            if (name) update({ name });
-          }}
-        >
-          {p.name}
-          <ChevronDown />
-        </button>
-        <div className="switch">
-          <button
-            className={!photos ? "on" : ""}
-            onClick={() => switchView(false)}
-          >
-            <Grid2x2 />
-            Wireframe
-          </button>
-          <button className={photos ? "on" : ""} onClick={() => view(true)}>
-            <Pic />
-            Photos
-          </button>
-        </div>
-        <button
-          title="Undo"
-          disabled={!undo.current.length || readOnly}
-          onClick={() => back()}
-        >
-          <Undo2 />
-        </button>
-        <button
-          title="Redo"
-          disabled={!redo.current.length || readOnly}
-          onClick={() => back(true)}
-        >
-          <Redo2 />
-        </button>
-        <button
-          title="Solver settings"
-          disabled={readOnly}
-          onClick={() => modal("Solver settings")}
-        >
-          <Settings2 />
-        </button>
-        <select value={format} onChange={(e) => fmt(e.target.value)}>
-          <option value="png">PNG</option>
-          <option value="jpeg">JPEG</option>
-        </select>
-        <button
-          className="raised"
-          disabled={exportBlock}
-          title={hint || "Export " + (photos ? "photos" : "wireframe")}
-          onClick={exportFile}
-        >
-          <Download />
-          Export
-        </button>
-      </header>
-      <div className="body">
-        <div className="tools">
-          {Object.entries(toolset).map(([k, I]) => (
-            <button
-              key={k}
-              title={k}
-              className={tool === k ? "on" : ""}
-              onClick={() => {
-                pick(k);
-                if (k === "Crop") view(true);
-              }}
-            >
-              <I />
-            </button>
-          ))}
-          <hr />
-          <button
-            title="Import photos"
-            disabled={readOnly}
-            onClick={() => images.current?.click()}
-          >
-            <ImagePlus />
-          </button>
-          <button
-            title="Snap to 5 px"
-            className={snap ? "on" : ""}
-            onClick={() => snapping(!snap)}
-          >
-            <Magnet />
-          </button>
-          <button
-            title="Contact graph"
-            className={contacts ? "on" : ""}
-            onClick={() => contact(!contacts)}
-          >
-            <Network />
-          </button>
-          <button title="Toggle layers" onClick={menus.Window["Toggle layers"]}>
-            <Layers />
-          </button>
-          <button title="Optimize" disabled={frozen} onClick={optimize}>
-            <Play />
-          </button>
-        </div>
-        {!!left && (
-          <>
-            <div className="layers" style={{ width: left }}>
-              <div className="bar">
-                <b>Layers</b>
-                <button
-                  title="Add frame"
-                  disabled={readOnly || fs.length >= 300}
-                  onClick={() => add()}
-                >
-                  <Plus />
-                </button>
-                <button
-                  title="Remove selected"
-                  disabled={readOnly || ids.length === fs.length}
-                  onClick={remove}
-                >
-                  <Trash2 />
-                </button>
-              </div>
-              <div className="filter">
-                <Search />
-                <input
-                  placeholder="Search layers…"
-                  value={filter}
-                  onChange={(e) => search(e.target.value)}
-                />
-              </div>
-              <div className="bar">
-                <ChevronDown />
-                Frames ({fs.length})
-              </div>
-              <div className="list">
-                {fs.map((a, j) => {
-                  let name =
-                    p.pics[a.pic]?.name ||
-                    "Frame " + String(j + 1).padStart(2, "0");
-                  return (
-                    (name + " " + (j + 1))
-                      .toLowerCase()
-                      .includes(filter.toLowerCase()) && (
-                      <div
-                        key={j}
-                        id={"layer" + j}
-                        className={ids.includes(j) ? "row on" : "row"}
-                      >
-                        <button
-                          onClick={(e) => select(j, e.shiftKey || e.ctrlKey)}
-                        >
-                          {photos && p.pics[a.pic] ? (
-                            <img src={p.pics[a.pic].thumb} />
-                          ) : (
-                            <Square />
-                          )}
-                          <span>{name}</span>
-                          {a.fixed ? "◆" : ""}
-                        </button>
-                        <button
-                          disabled={readOnly}
-                          title="Toggle lock"
-                          onClick={() => patch({ locked: !a.locked }, [j])}
-                        >
-                          {a.locked ? <Lock /> : <Unlock opacity=".55" />}
-                        </button>
-                      </div>
-                    )
-                  );
-                })}
-              </div>
-            </div>
-            <div className="split" onPointerDown={(e) => split(e, "left")} />
-          </>
-        )}
-        <div className="center">
-          <div className="bar">
-            <button disabled={readOnly} onClick={menus.Layout["Canvas size"]}>
-              {p.w} × {p.h} px
-            </button>
-            <small>{fs.length} frames</small>
-            <b />
-            <button title="Fit" onClick={fit}>
-              <Maximize />
-            </button>
-            <button onClick={() => setZoom(Math.max(0.25, zoom - 0.1))}>
-              <Minus />
-            </button>
-            {Math.round(100 * zoom)}%
-            <button onClick={() => setZoom(Math.min(10, zoom + 0.1))}>
-              <Plus />
-            </button>
-          </div>
-          <Board
-            {...{
-              ids,
-              select,
-              tool,
-              photos,
-              zoom,
-              setZoom,
-              offset,
-              setOffset,
-              contacts,
-              snap,
-              assign,
-            }}
-            p={{ ...p, fs }}
-            disabled={frozen || preview >= 0}
-            change={(fs) => update({ fs })}
-          />
-          {photos && (
-            <div className="film">
+      {home ? (
+        <div className="welcome">
+          <section>
+            <strong>
+              <Copy className="logo" /> InstaPacking
+            </strong>
+            <h1>Start a project</h1>
+            <p>Arrange photos now or design a layout with empty frames.</p>
+            <div className="choices">
               <button
+                className="green"
+                disabled={frozen}
+                onClick={() => modal("New project")}
+              >
+                <Grid2x2 />
+                New layout
+              </button>
+              <button disabled={frozen} onClick={() => images.current?.click()}>
+                <ImagePlus />
+                From photos
+              </button>
+              <button disabled={frozen} onClick={() => file.current?.click()}>
+                Open project
+              </button>
+            </div>
+            <p>
+              Drop up to 300 photos here for a Story. For other sizes, create a
+              layout first.
+            </p>
+            {recent && (
+              <button
+                disabled={frozen}
+                className="raised"
+                onClick={() => welcome(false)}
+              >
+                Resume {p.name} · {p.fs.length} frames
+              </button>
+            )}
+            <small>{status}</small>
+          </section>
+        </div>
+      ) : (
+        <>
+          <nav>
+            {Object.entries(menus).map(([name, items]) => (
+              <div key={name}>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    open(menu === name ? "" : name);
+                  }}
+                >
+                  {name}
+                </button>
+                {menu === name && (
+                  <div className="menu">
+                    {Object.entries(items).map(([k, fn]) => (
+                      <button
+                        key={k}
+                        disabled={unavailable(name, k)}
+                        onClick={fn}
+                      >
+                        {k}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+            <small>{saved}</small>
+          </nav>
+          <header>
+            <Copy className="logo" />
+            <strong>InstaPacking</strong>
+            <button
+              disabled={readOnly}
+              onClick={() => {
+                let name = prompt("Project name", p.name);
+                if (name) update({ name });
+              }}
+            >
+              {p.name}
+              <ChevronDown />
+            </button>
+            <div className="switch">
+              <button
+                className={!photos ? "on" : ""}
+                onClick={() => switchView(false)}
+              >
+                <Grid2x2 />
+                Wireframe
+              </button>
+              <button className={photos ? "on" : ""} onClick={() => view(true)}>
+                <Pic />
+                Photos
+              </button>
+            </div>
+            <button
+              title="Undo"
+              disabled={!undo.current.length || readOnly}
+              onClick={() => back()}
+            >
+              <Undo2 />
+            </button>
+            <button
+              title="Redo"
+              disabled={!redo.current.length || readOnly}
+              onClick={() => back(true)}
+            >
+              <Redo2 />
+            </button>
+            <button
+              title="Solver settings"
+              disabled={readOnly}
+              onClick={() => modal("Solver settings")}
+            >
+              <Settings2 />
+            </button>
+            <select value={format} onChange={(e) => fmt(e.target.value)}>
+              <option value="png">PNG</option>
+              <option value="jpeg">JPEG</option>
+            </select>
+            <button
+              className="raised"
+              disabled={exportBlock}
+              title={hint || "Export " + (photos ? "photos" : "wireframe")}
+              onClick={exportFile}
+            >
+              <Download />
+              Export
+            </button>
+          </header>
+          <div className="body">
+            <div className="tools">
+              {Object.entries(toolset).map(([k, I]) => (
+                <button
+                  key={k}
+                  title={k}
+                  className={tool === k ? "on" : ""}
+                  onClick={() => {
+                    pick(k);
+                    if (k === "Crop") view(true);
+                  }}
+                >
+                  <I />
+                </button>
+              ))}
+              <hr />
+              <button
+                title="Import photos"
                 disabled={readOnly}
                 onClick={() => images.current?.click()}
               >
                 <ImagePlus />
-                Import
               </button>
-              {p.pics.map((a, j) => (
-                <img
-                  draggable={!readOnly}
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData("text/plain", String(j))
-                  }
-                  title={a.name}
-                  key={j}
-                  src={a.thumb}
-                  className={f.pic === j ? "active" : ""}
-                  onClick={() => assign(j, i)}
-                />
-              ))}
+              <button
+                title="Snap to 5 px"
+                className={snap ? "on" : ""}
+                onClick={() => snapping(!snap)}
+              >
+                <Magnet />
+              </button>
+              <button
+                title="Contact graph"
+                className={contacts ? "on" : ""}
+                onClick={() => contact(!contacts)}
+              >
+                <Network />
+              </button>
+              <button
+                title="Toggle layers"
+                onClick={menus.Window["Toggle layers"]}
+              >
+                <Layers />
+              </button>
+              <button title="Optimize" disabled={frozen} onClick={optimize}>
+                <Play />
+              </button>
             </div>
-          )}
-        </div>
-
-        {!!right && (
-          <>
-            <div className="split" onPointerDown={(e) => split(e, "right")} />
-            <div className="inspector" style={{ width: right }}>
+            {!!left && (
+              <>
+                <div className="layers" style={{ width: left }}>
+                  <div className="bar">
+                    <b>Layers</b>
+                    <button
+                      title="Add frame"
+                      disabled={readOnly || fs.length >= 300}
+                      onClick={() => add()}
+                    >
+                      <Plus />
+                    </button>
+                    <button
+                      title="Remove selected"
+                      disabled={readOnly || ids.length === fs.length}
+                      onClick={remove}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                  <div className="filter">
+                    <Search />
+                    <input
+                      placeholder="Search layers…"
+                      value={filter}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  </div>
+                  <div className="bar">
+                    <ChevronDown />
+                    Frames ({fs.length})
+                  </div>
+                  <div className="list">
+                    {fs.map((a, j) => {
+                      let name =
+                        p.pics[a.pic]?.name ||
+                        "Frame " + String(j + 1).padStart(2, "0");
+                      return (
+                        (name + " " + (j + 1))
+                          .toLowerCase()
+                          .includes(filter.toLowerCase()) && (
+                          <div
+                            key={j}
+                            id={"layer" + j}
+                            className={ids.includes(j) ? "row on" : "row"}
+                          >
+                            <button
+                              onClick={(e) =>
+                                select(j, e.shiftKey || e.ctrlKey)
+                              }
+                            >
+                              {photos && p.pics[a.pic] ? (
+                                <img src={p.pics[a.pic].thumb} />
+                              ) : (
+                                <Square />
+                              )}
+                              <span>{name}</span>
+                              {a.fixed ? "◆" : ""}
+                            </button>
+                            <button
+                              disabled={readOnly}
+                              title="Toggle lock"
+                              onClick={() => patch({ locked: !a.locked }, [j])}
+                            >
+                              {a.locked ? <Lock /> : <Unlock opacity=".55" />}
+                            </button>
+                          </div>
+                        )
+                      );
+                    })}
+                  </div>
+                </div>
+                <div
+                  className="split"
+                  onPointerDown={(e) => split(e, "left")}
+                />
+              </>
+            )}
+            <div className="center">
               <div className="bar">
-                <b>
-                  {ids.length > 1 ? ids.length + " frames" : "Frame " + (i + 1)}
-                </b>
                 <button
                   disabled={readOnly}
-                  onClick={() => patch({ locked: !f.locked })}
+                  onClick={menus.Layout["Canvas size"]}
                 >
-                  {f.locked ? <Lock /> : <Unlock />}
+                  {p.w} × {p.h} px
+                </button>
+                <small>{fs.length} frames</small>
+                <b />
+                <button title="Fit" onClick={fit}>
+                  <Maximize />
+                </button>
+                <button onClick={() => setZoom(Math.max(0.25, zoom - 0.1))}>
+                  <Minus />
+                </button>
+                {Math.round(100 * zoom)}%
+                <button onClick={() => setZoom(Math.min(10, zoom + 0.1))}>
+                  <Plus />
                 </button>
               </div>
-              <fieldset disabled={frozen || preview >= 0}>
-                <details open>
-                  <summary>Constraints</summary>
-                  {check("Lock position and size", f.locked, (locked) =>
-                    patch({ locked }),
-                  )}
-                  {check("Exact dimensions", f.fixed, (fixed) =>
-                    patch({ fixed }),
-                  )}
-                  {!f.fixed && (
-                    <>
-                      <Num
-                        label="Area weight"
-                        value={f.weight}
-                        min={0.1}
-                        max={20}
-                        on={(weight) => patch({ weight })}
-                      />
+              <Board
+                {...{
+                  ids,
+                  select,
+                  tool,
+                  photos,
+                  zoom,
+                  setZoom,
+                  offset,
+                  setOffset,
+                  contacts,
+                  snap,
+                  assign,
+                }}
+                p={{ ...p, fs }}
+                disabled={frozen || preview >= 0}
+                change={(fs) => update({ fs })}
+              />
+              {photos && (
+                <div className="film">
+                  <button
+                    disabled={readOnly}
+                    onClick={() => images.current?.click()}
+                  >
+                    <ImagePlus />
+                    Import
+                  </button>
+                  {p.pics.map((a, j) => (
+                    <img
+                      draggable={!readOnly}
+                      onDragStart={(e) =>
+                        e.dataTransfer.setData("text/plain", String(j))
+                      }
+                      title={a.name}
+                      key={j}
+                      src={a.thumb}
+                      className={f.pic === j ? "active" : ""}
+                      onClick={() => assign(j, i)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {!!right && (
+              <>
+                <div
+                  className="split"
+                  onPointerDown={(e) => split(e, "right")}
+                />
+                <div className="inspector" style={{ width: right }}>
+                  <div className="bar">
+                    <b>
+                      {ids.length > 1
+                        ? ids.length + " frames"
+                        : "Frame " + (i + 1)}
+                    </b>
+                    <button
+                      disabled={readOnly}
+                      onClick={() => patch({ locked: !f.locked })}
+                    >
+                      {f.locked ? <Lock /> : <Unlock />}
+                    </button>
+                  </div>
+                  <fieldset disabled={frozen || preview >= 0}>
+                    <details open>
+                      <summary>Constraints</summary>
+                      {check("Lock position and size", f.locked, (locked) =>
+                        patch({ locked }),
+                      )}
+                      {check("Exact dimensions", f.fixed, (fixed) =>
+                        patch({ fixed }),
+                      )}
+                      {!f.fixed && (
+                        <>
+                          <Num
+                            label="Area weight"
+                            value={f.weight}
+                            min={0.1}
+                            max={20}
+                            on={(weight) => patch({ weight })}
+                          />
+                          <div className="pair">
+                            <Num
+                              label="Min W"
+                              min={1}
+                              value={f.min}
+                              on={(min) => patch({ min })}
+                            />
+                            <Num
+                              label="Max W"
+                              min={1}
+                              value={f.max}
+                              on={(max) => patch({ max })}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </details>
+                    <details open>
+                      <summary>Dimensions · px</summary>
+                      <fieldset disabled={f.locked}>
+                        <div className="pair">
+                          {(["w", "h", "x", "y"] as const).map((k) => (
+                            <Num
+                              key={k}
+                              label={k.toUpperCase()}
+                              min={k === "x" || k === "y" ? 0 : 1}
+                              value={f[k]}
+                              on={(n) =>
+                                patch({
+                                  [k]: n,
+                                  ...(k === "w" || k === "h"
+                                    ? { fixed: true }
+                                    : {}),
+                                })
+                              }
+                            />
+                          ))}
+                        </div>
+                        <Num
+                          label="Rotation °"
+                          min={-360}
+                          max={360}
+                          value={f.angle}
+                          on={(angle) => patch({ angle })}
+                        />
+                      </fieldset>
+                    </details>
+                    {photos && (
+                      <details open>
+                        <summary>Photo crop</summary>
+                        <Num
+                          label="Zoom"
+                          min={1}
+                          max={10}
+                          value={f.zoom}
+                          on={(zoom) => patch({ zoom })}
+                        />
+                        {check("Keep image upright", f.upright, (upright) =>
+                          patch({ upright }),
+                        )}
+                        <button onClick={() => pick("Crop")}>
+                          Drag to crop
+                        </button>
+                        <button
+                          onClick={() => patch({ u: 0.5, v: 0.5, zoom: 1 })}
+                        >
+                          Reset crop
+                        </button>
+                      </details>
+                    )}
+                    <details open>
+                      <summary>Layout</summary>
                       <div className="pair">
                         <Num
-                          label="Min W"
-                          min={1}
-                          value={f.min}
-                          on={(min) => patch({ min })}
+                          label="Gap"
+                          value={p.g}
+                          on={(g) => update({ g })}
                         />
                         <Num
-                          label="Max W"
-                          min={1}
-                          value={f.max}
-                          on={(max) => patch({ max })}
+                          label="Margin"
+                          value={p.m}
+                          on={(m) => update({ m })}
                         />
                       </div>
-                    </>
-                  )}
-                </details>
-                <details open>
-                  <summary>Dimensions · px</summary>
-                  <fieldset disabled={f.locked}>
-                    <div className="pair">
-                      {(["w", "h", "x", "y"] as const).map((k) => (
+                      {opts(
+                        "Frame shape",
+                        p.shape,
+                        ["Square", "Original", "Controlled"],
+                        (v) =>
+                          update({
+                            shape: v,
+                            fs: p.fs.map((a) => shape({ ...p, shape: v }, a)),
+                          }),
+                      )}
+                      {p.shape === "Controlled" && (
                         <Num
-                          key={k}
-                          label={k.toUpperCase()}
-                          min={k === "x" || k === "y" ? 0 : 1}
-                          value={f[k]}
-                          on={(n) =>
-                            patch({
-                              [k]: n,
-                              ...(k === "w" || k === "h"
-                                ? { fixed: true }
-                                : {}),
+                          label="Max ratio crop %"
+                          max={95}
+                          value={p.crop}
+                          on={(crop) =>
+                            update({
+                              crop,
+                              fs: p.fs.map((a) => shape({ ...p, crop }, a)),
                             })
                           }
                         />
-                      ))}
-                    </div>
-                    <Num
-                      label="Rotation °"
-                      min={-360}
-                      max={360}
-                      value={f.angle}
-                      on={(angle) => patch({ angle })}
-                    />
+                      )}
+                      <label>
+                        Background
+                        <input
+                          type="color"
+                          value={p.bg}
+                          onChange={(e) => update({ bg: e.target.value })}
+                        />
+                      </label>
+                    </details>
+                    <details>
+                      <summary>Solver · {p.method}</summary>
+                      {settings}
+                    </details>
                   </fieldset>
-                </details>
-                {photos && (
-                  <details open>
-                    <summary>Photo crop</summary>
-                    <Num
-                      label="Zoom"
-                      min={1}
-                      max={10}
-                      value={f.zoom}
-                      on={(zoom) => patch({ zoom })}
-                    />
-                    {check("Keep image upright", f.upright, (upright) =>
-                      patch({ upright }),
+                  <div className="primary">
+                    {running ? (
+                      <>
+                        <button onClick={togglePause}>
+                          {paused ? <Play /> : <Pause />}
+                          {paused ? "Resume" : "Pause"}
+                        </button>
+                        <button
+                          onClick={() => {
+                            stop();
+                            inspect(-1);
+                            msg("Stopped · original layout kept");
+                          }}
+                        >
+                          Stop
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className="green"
+                        disabled={busy}
+                        onClick={optimize}
+                      >
+                        <Zap />
+                        {preview >= 0 ? "Branch from preview" : "Optimize"}
+                      </button>
                     )}
-                    <button onClick={() => pick("Crop")}>Drag to crop</button>
-                    <button onClick={() => patch({ u: 0.5, v: 0.5, zoom: 1 })}>
-                      Reset crop
-                    </button>
-                  </details>
-                )}
-                <details open>
-                  <summary>Layout</summary>
-                  <div className="pair">
-                    <Num label="Gap" value={p.g} on={(g) => update({ g })} />
-                    <Num label="Margin" value={p.m} on={(m) => update({ m })} />
                   </div>
-                  {opts(
-                    "Frame shape",
-                    p.shape,
-                    ["Square", "Original", "Controlled"],
-                    (v) =>
-                      update({
-                        shape: v,
-                        fs: p.fs.map((a) => shape({ ...p, shape: v }, a)),
-                      }),
-                  )}
-                  {p.shape === "Controlled" && (
-                    <Num
-                      label="Max ratio crop %"
-                      max={95}
-                      value={p.crop}
-                      on={(crop) =>
-                        update({
-                          crop,
-                          fs: p.fs.map((a) => shape({ ...p, crop }, a)),
-                        })
-                      }
-                    />
-                  )}
-                  <label>
-                    Background
-                    <input
-                      type="color"
-                      value={p.bg}
-                      onChange={(e) => update({ bg: e.target.value })}
-                    />
-                  </label>
-                </details>
-                <details>
-                  <summary>Solver · {p.method}</summary>
-                  {settings}
-                </details>
-              </fieldset>
-              <div className="primary">
-                {running ? (
-                  <>
-                    <button onClick={togglePause}>
-                      {paused ? <Play /> : <Pause />}
-                      {paused ? "Resume" : "Pause"}
-                    </button>
-                    <button
-                      onClick={() => {
-                        stop();
-                        inspect(-1);
-                        msg("Stopped · original layout kept");
-                      }}
-                    >
-                      Stop
-                    </button>
-                  </>
-                ) : (
-                  <button className="green" disabled={busy} onClick={optimize}>
-                    <Zap />
-                    {preview >= 0 ? "Branch from preview" : "Optimize"}
+                </div>
+              </>
+            )}
+          </div>
+          {height > 0 && (
+            <div
+              className="dock"
+              style={{ height: idle ? 36 : height, maxHeight: "40vh" }}
+            >
+              <div
+                className="horizontal"
+                onPointerDown={(e) => split(e, "bottom")}
+              />
+              <div className="tabs">
+                {[
+                  "Convergence",
+                  "Search Graph",
+                  "Statistics",
+                  "History",
+                  "Runs",
+                  "Console",
+                ].map((t) => (
+                  <button
+                    className={tab === t ? "on" : ""}
+                    key={t}
+                    onClick={() => {
+                      show(t);
+                      if (t === "Search Graph") resize(Math.max(280, height));
+                      else if (idle) resize(184);
+                    }}
+                  >
+                    {t}
                   </button>
+                ))}
+                <b />
+                <button title="Collapse analysis" onClick={() => resize(0)}>
+                  <ChevronDown />
+                </button>
+              </div>
+              <div
+                className="analysis"
+                style={idle ? { display: "none" } : undefined}
+              >
+                {tab === "Runs" ? (
+                  <section className="log">
+                    Session comparisons · wall time includes pauses
+                    {runs.map((r, j) => (
+                      <p key={j}>{r}</p>
+                    ))}
+                  </section>
+                ) : (
+                  <Graph {...{ p, nodes, preview, inspect, best, tab }} />
+                )}
+                {!!nodes.length && (
+                  <div className="trace">
+                    <b>
+                      {node
+                        ? "#" + (preview >= 0 ? preview : best) + " " + node.op
+                        : best < 0
+                          ? "No valid candidate"
+                          : "Best #" + best}
+                    </b>
+                    <small>
+                      {nodes[preview >= 0 ? preview : best]?.issue ||
+                        "Score " +
+                          (nodes[preview >= 0 ? preview : best]?.score.toFixed(
+                            5,
+                          ) ?? "—")}
+                    </small>
+                    <input
+                      aria-label="Search iteration"
+                      type="range"
+                      min="0"
+                      max={nodes.length - 1}
+                      value={preview >= 0 ? preview : Math.max(0, best)}
+                      onChange={(e) => {
+                        play(false);
+                        inspect(+e.target.value);
+                      }}
+                    />
+                    <div>
+                      <button
+                        disabled={running}
+                        title="Replay"
+                        onClick={() => {
+                          if (!playing) inspect(0);
+                          play(!playing);
+                        }}
+                      >
+                        {playing ? <Pause /> : <Play />}
+                      </button>
+                      <button
+                        disabled={best < 0}
+                        onClick={() => {
+                          play(false);
+                          inspect(best);
+                        }}
+                      >
+                        Best
+                      </button>
+                      <button
+                        disabled={frozen || !node || !!node.issue}
+                        onClick={apply}
+                      >
+                        Restore
+                      </button>
+                      <button
+                        onClick={() => {
+                          play(false);
+                          inspect(-1);
+                        }}
+                      >
+                        Exit preview
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
-          </>
-        )}
-      </div>
-      {height > 0 && (
-        <div
-          className="dock"
-          style={{ height: idle ? 36 : height, maxHeight: "40vh" }}
-        >
-          <div
-            className="horizontal"
-            onPointerDown={(e) => split(e, "bottom")}
-          />
-          <div className="tabs">
-            {[
-              "Convergence",
-              "Search Graph",
-              "Statistics",
-              "History",
-              "Runs",
-              "Console",
-            ].map((t) => (
-              <button
-                className={tab === t ? "on" : ""}
-                key={t}
-                onClick={() => {
-                  show(t);
-                  if (t === "Search Graph") resize(Math.max(280, height));
-                  else if (idle) resize(184);
-                }}
-              >
-                {t}
-              </button>
-            ))}
+          )}
+          <footer>
+            <button onClick={menus.Window["Toggle analysis"]}>Analysis</button>
+            <span role="status">{status}</span>
             <b />
-            <button title="Collapse analysis" onClick={() => resize(0)}>
-              <ChevronDown />
-            </button>
-          </div>
-          <div
-            className="analysis"
-            style={idle ? { display: "none" } : undefined}
-          >
-            {tab === "Runs" ? (
-              <section className="log">
-                Session comparisons · wall time includes pauses
-                {runs.map((r, j) => (
-                  <p key={j}>{r}</p>
-                ))}
-              </section>
-            ) : (
-              <Graph {...{ p, nodes, preview, inspect, best, tab }} />
-            )}
-            {!!nodes.length && (
-              <div className="trace">
-                <b>
-                  {node
-                    ? "#" + (preview >= 0 ? preview : best) + " " + node.op
-                    : best < 0
-                      ? "No valid candidate"
-                      : "Best #" + best}
-                </b>
-                <small>
-                  {nodes[preview >= 0 ? preview : best]?.issue ||
-                    "Score " +
-                      (nodes[preview >= 0 ? preview : best]?.score.toFixed(5) ??
-                        "—")}
-                </small>
-                <input
-                  aria-label="Search iteration"
-                  type="range"
-                  min="0"
-                  max={nodes.length - 1}
-                  value={preview >= 0 ? preview : Math.max(0, best)}
-                  onChange={(e) => {
-                    play(false);
-                    inspect(+e.target.value);
-                  }}
-                />
-                <div>
-                  <button
-                    disabled={running}
-                    title="Replay"
-                    onClick={() => {
-                      if (!playing) inspect(0);
-                      play(!playing);
-                    }}
-                  >
-                    {playing ? <Pause /> : <Play />}
-                  </button>
-                  <button
-                    disabled={best < 0}
-                    onClick={() => {
-                      play(false);
-                      inspect(best);
-                    }}
-                  >
-                    Best
-                  </button>
-                  <button
-                    disabled={frozen || !node || !!node.issue}
-                    onClick={apply}
-                  >
-                    Restore
-                  </button>
-                  <button
-                    onClick={() => {
-                      play(false);
-                      inspect(-1);
-                    }}
-                  >
-                    Exit preview
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+            <span className="warn">{hint}</span>
+            {(
+              (100 * fs.reduce((s, a) => s + a.w * a.h, 0)) /
+              (p.w * p.h)
+            ).toFixed(1)}
+            % coverage
+          </footer>
+        </>
       )}
-      <footer>
-        <button onClick={menus.Window["Toggle analysis"]}>Analysis</button>
-        <span role="status">{status}</span>
-        <b />
-        <span className="warn">{hint}</span>
-        {((100 * fs.reduce((s, a) => s + a.w * a.h, 0)) / (p.w * p.h)).toFixed(
-          1,
-        )}
-        % coverage
-      </footer>
       {dialog && (
         <div className="shade">
           <article>
@@ -1262,13 +1405,24 @@ function App() {
             ) : (
               <>
                 {dialog === "New project" && (
-                  <Num
-                    label="Frames"
-                    value={count}
-                    min={1}
-                    max={300}
-                    on={(n) => countSet(Math.round(n))}
-                  />
+                  <>
+                    <label>
+                      Project name
+                      <input
+                        value={title}
+                        onChange={(e) => nameProject(e.target.value)}
+                      />
+                    </label>
+                    <Num
+                      label="Frames"
+                      value={count}
+                      min={1}
+                      max={300}
+                      on={(n) => countSet(Math.round(n))}
+                    />
+                    {check("Automatically optimize", automatic, auto)}
+                    {automatic && budget}
+                  </>
                 )}
                 {[
                   ["Story", 1080, 1920],
@@ -1300,13 +1454,18 @@ function App() {
                 />
                 <button
                   className="green"
-                  onClick={() =>
+                  onClick={() => {
+                    start(dialog === "New project" && automatic);
                     reset(
                       dialog === "New project"
-                        ? project(count, width, high)
+                        ? {
+                            ...project(count, width, high),
+                            name: title.trim() || "Untitled",
+                            steps: automatic ? 1000 : 120,
+                          }
                         : { ...p, w: width, h: high },
-                    )
-                  }
+                    );
+                  }}
                 >
                   {dialog === "New project" ? "Create" : "Apply"}
                 </button>

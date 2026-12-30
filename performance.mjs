@@ -53,6 +53,9 @@ async function solve(p) {
 }
 try {
   await page.goto(server.resolvedUrls.local[0]);
+  await click("New layout");
+  await page.getByLabel("Automatically optimize").uncheck();
+  await click("Create");
   await page.getByText("Saved locally").waitFor();
   const base = await save();
   const diagonal = {
@@ -109,6 +112,7 @@ try {
       ),
     );
   await page.reload();
+  await page.getByRole("button", { name: /Resume / }).click();
   await page.getByText("Recovered local project").waitFor();
   await memory("Recovered");
   assert.deepEqual((await save()).pics, saved.pics);

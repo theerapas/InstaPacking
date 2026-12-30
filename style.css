@@ -487,3 +487,48 @@ h2 {
     display: none;
   }
 }
+
+.welcome {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: #262626;
+}
+.welcome section {
+  width: 640px;
+  padding: 42px;
+  background: #363636;
+  border: 1px solid #494949;
+}
+.welcome strong {
+  border: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.welcome h1 {
+  font-size: 30px;
+  margin: 32px 0 0;
+}
+.welcome p {
+  color: #ccc;
+  margin: 10px 0 24px;
+}
+.choices {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.choices button {
+  background: #494949;
+  padding: 14px;
+}
+.welcome small,
+article small {
+  display: block;
+  margin-top: 14px;
+}
+article {
+  max-height: 92vh;
+  overflow: auto;
+}

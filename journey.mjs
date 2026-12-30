@@ -43,6 +43,9 @@ const drag = async (target, x, y, shift = false) => {
 };
 try {
   await page.goto(server.resolvedUrls.local[0]);
+  await click("New layout");
+  await page.getByLabel("Automatically optimize").uncheck();
+  await click("Create");
   await page.getByText("Saved locally").waitFor();
   await shot("initial");
   await click("Photos");
@@ -124,6 +127,7 @@ try {
   await click("Photos");
   await page.getByText("Saved locally").waitFor();
   await page.reload();
+  await page.getByRole("button", { name: /Resume / }).click();
   await page.getByText("Recovered local project").waitFor();
   check((await loc(".film").count()) === 1, "Reload retains photo mode");
   await project(74);

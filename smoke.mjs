@@ -36,6 +36,9 @@ const save = async () => {
 };
 try {
   await page.goto(server.resolvedUrls.local[0]);
+  await click("New layout");
+  await page.getByLabel("Automatically optimize").uncheck();
+  await click("Create");
   await page.getByText("Saved locally").waitFor();
   await shot("start");
   assert.equal(await page.locator("[data-frame]").count(), 74);
@@ -88,6 +91,7 @@ try {
   assert.equal(png.readUInt32BE(20), 1920);
   await page.getByText("Saved locally").waitFor();
   await page.reload();
+  await page.getByRole("button", { name: /Resume / }).click();
   await page.getByText("Recovered local project").waitFor();
   assert.equal((await save()).pics.length, 3);
   await click("File");

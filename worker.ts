@@ -102,7 +102,11 @@ function allowed(p: P, f: F) {
   const unit = p.rotation === "45°" ? 45 : 90;
   return Math.abs(f.angle - Math.round(f.angle / unit) * unit) < 1e-7;
 }
-self.onmessage = async ({ data: p }: { data: P }) => {
+self.onmessage = async ({
+  data: p,
+}: {
+  data: P & { seconds: number; stall: number };
+}) => {
   if (typeof p === "boolean") {
     paused = p;
     return;
@@ -132,9 +136,15 @@ self.onmessage = async ({ data: p }: { data: P }) => {
             : p.rotation === "45°"
               ? 45
               : 0;
+    let since = 0,
+      started = performance.now();
     for (let i = 0; i <= p.steps; i++) {
       if (i % 4 === 0) await new Promise((r) => setTimeout(r, 12));
-      while (paused) await new Promise((r) => setTimeout(r, 50));
+      if (paused) {
+        const before = performance.now();
+        while (paused) await new Promise((r) => setTimeout(r, 50));
+        started += performance.now() - before;
+      }
       let fs = state.slice(),
         op = "Starting layout",
         parent = current,
@@ -302,6 +312,15 @@ self.onmessage = async ({ data: p }: { data: P }) => {
         state = winner;
         last = peak;
       }
+      since = improved ? 0 : since + 1;
+      const done =
+        i === p.steps
+          ? "Iteration limit"
+          : performance.now() - started >= p.seconds * 1000
+            ? "Time limit"
+            : p.stall && since >= p.stall
+              ? "Stalled"
+              : "";
       function send(node: Omit<NodeData, "fs">) {
         // Keep snapshots independent of search depth. Transfer only changed
         // poses, never duplicate immutable constraints and photo settings.
@@ -319,11 +338,12 @@ self.onmessage = async ({ data: p }: { data: P }) => {
         });
         const poses = new Float64Array(changes);
         self.postMessage(
-          { node, poses, best, i },
+          { node, poses, best, i, done },
           { transfer: [poses.buffer] },
         );
       }
       send({ parent, op, score, coverage, accepted, issue: problem });
+      if (done) break;
     }
   } catch (e) {
     self.postMessage({ error: String(e) });
