@@ -2,6 +2,10 @@
 
 A local photo editor for fitting a collection into a fixed rectangle. Start with numbered frames, give selected memories extra space, then assign photos. The default project is a 1080 × 1920 story with 74 frames.
 
+On this Windows checkout, double-click **Launch InstaPacking.cmd**. Keep the terminal open while editing. Stop the local server with Ctrl+C. The launcher serves the existing build on 127.0.0.1 port 4173. Run `npm run build` after source changes to refresh it. The launcher needs Node and the installed dependencies. A fresh build also needs Rust with the WebAssembly target.
+
+For a tilted story, open **Solver → Solver settings**, choose **Diamond**, close settings and click **Optimize**. For three oversized highlights, use **Hybrid** instead.
+
 ## Design contract
 
 The editor owns images and undo history. A worker searches geometry only. A separate check guards final output. Solver scores describe candidates found within a budget and carry no optimality guarantee. Preserve a valid starting arrangement when experiments fail. Never silently move a locked frame or export an invalid overlap.
@@ -24,3 +28,27 @@ The worker sends complete snapshots to support replay, capped at 1,000 iteration
 - Import or drop images. The editor greedily matches available photos by aspect ratio. Click a filmstrip image to swap it into the selection. Use Crop and zoom for framing. Original and Controlled shapes require another optimization after assignment. Controlled limits aspect ratio crop at default zoom with the image rotating with its frame. Manual zoom, upright clipping or exact-size overrides can crop further.
 - Select a search node or scrub the trace, then Restore or branch by optimizing the preview. Red nodes failed validation. Amber marks the best. Window restores hidden panels.
 - Export renders the active wireframe or photo view. Fill every photo frame before photo export. Save project (Ctrl+S) downloads a JSON file with originals. Keep it private. The latest project is autosaved to this browser profile after a short idle delay. Search history and the undo stack are session-only.
+
+## Exploring the solver
+
+| Strategy | Search |
+| --- | --- |
+| Rows | Top-first free-space placement |
+| Restarts | Alternate top, left and short-edge preferences with seeded shuffles |
+| Annealing | Try three placements and explore local moves with cooling |
+| Hybrid | Combine restarts and annealing |
+| Diamond | Fit a central interlocking 45° band between straight rows of equal squares |
+
+Auto rotation Off leaves manually set angles in place. The other settings allow the solver to try new angles. A rotated candidate may lose to an aligned one. Diamond explicitly favors a band, requires default free squares and breaks ties toward more tilted frames. It is a constructive pattern, not a solution to the general equal-square packing problem.
+
+The normalized fairness term is the smallest free area per weight times the sum of free weights divided by canvas area. Fixed and locked frames count toward coverage. For a valid output, every pair must be separated by at least the gap along a separating axis. This can be stricter than a Euclidean corner distance. A failed placement means this search did not find a fit. It does not prove impossibility.
+
+Click the convergence plot or use the replay slider to inspect candidates. Search Graph can filter down to accepted steps. History includes rejected states. Console lists failed checks. Runs compares the last 30 completed runs in this session, including wall time spent paused. Branching starts a new trace. Save layouts to keep alternatives.
+
+## Verification and limits
+
+Run `npm test` for a production build, Rust tests and headless Edge checks. Set BROWSER to another installed Playwright browser channel if needed. Screenshots go in the ignored screens directory. The checks use generated PNGs, including a 74-photo export. They also exercise project reload, fixed frames, invalid layouts, undo, seeded replay, 17 and 300 frames and graph selection. Run `cargo clippy --all-targets -- -D warnings` for Rust linting.
+
+The current desktop editor uses SVG for interactive views, PNG/JPEG output and a single local autosave slot. JPEG, PNG, WebP, GIF and AVIF imports depend on browser decoding. Convert HEIC first. Original files are embedded as data URLs. Very large libraries can exhaust browser storage or JSON string limits. Save portable copies and retain the original images. No real camera library or Instagram upload is part of the test suite.
+
+Future work includes streaming project archives, richer panel docking, customizable score weights and a continuous rotation search that exploits more of the gaps between tilted frames.

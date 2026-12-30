@@ -97,7 +97,7 @@ pub fn solve(frames: &mut [Frame], w: f64, h: f64, m: f64, g: f64, mode: u32) ->
                 1e30
             } else if f.fixed > 0. {
                 1e15 + f.w * f.h
-            } else if mode % 3 == 0 {
+            } else if mode.is_multiple_of(3) {
                 f.weight * f.ratio.max(1. / f.ratio)
             } else {
                 0.
