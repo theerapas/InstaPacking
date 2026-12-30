@@ -164,7 +164,31 @@ self.onmessage = async ({
         i > 3 &&
         (p.method === "Annealing" || (p.method === "Hybrid" && i % 4 !== 0)) &&
         best >= 0;
-      if (tilted) {
+      if (
+        i > 0 &&
+        i % 8 === 1 &&
+        p.method === "Hybrid" &&
+        p.rotation === "Free" &&
+        p.w === p.h &&
+        p.fs.every(
+          (f) => !f.locked && !f.fixed && f.weight === 1 && f.ratio === 1,
+        )
+      ) {
+        const seed = (p.seed + Math.floor(i / 8)) >>> 0;
+        const side = api.research(n, seed);
+        const pose = new Float64Array(api.memory.buffer, api.buffer(), 3 * n);
+        const pitch = (p.w - 2 * p.m) / side;
+        fs = p.fs.map((f, j) => ({
+          ...f,
+          x: p.w / 2 + pitch * pose[j * 3],
+          y: p.h / 2 + pitch * pose[j * 3 + 1],
+          angle: (pose[j * 3 + 2] * 180) / Math.PI,
+          w: pitch - p.g,
+          h: pitch - p.g,
+        }));
+        parent = 0;
+        op = "Compression seed " + seed;
+      } else if (tilted) {
         fs = tilted;
         op = "Diamond band";
         parent = 0;

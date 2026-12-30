@@ -62,3 +62,7 @@ After building, run `node performance.mjs` to check a tight diagonal fit, the 74
 ## M1 · Project creation
 
 Start with New layout, From photos (Story), Open project or Resume. The welcome screen never writes over the last autosave. Automatic optimization defaults to a five-second ceiling or 100 consecutive trials without a new best, whichever comes first, subject to the iteration cap. Set stall to zero to disable it. Budgets are checked between worker steps and exclude pauses. Entering the editing area during a live search interrupts it on pointer down. Edit constraints and choose Optimize again. Stop discards the active run and keeps the previous layout.
+
+## M2 · Equal-square search
+
+Hybrid with Free rotation on an equal-weight square project periodically tries the same Rust compression solver as the lab, allowing a uniform gap. For a strict mathematical comparison use the lab. Each seed tries randomized grid or scattered starts, joint center and angle optimization, decreasing pressure, and annealed cluster rotations. The L-BFGS implementation uses squared penetration and boundary penalties with piecewise gradients. Final center expansion and recentering repair numerical overlaps. The grid remains a fallback.
