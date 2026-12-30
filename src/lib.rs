@@ -90,6 +90,40 @@ fn subtract(spaces: &mut Vec<Space>, cut: Space) {
     }
 }
 pub fn solve(frames: &mut [Frame], w: f64, h: f64, m: f64, g: f64, mode: u32) -> bool {
+    fit(frames, w, h, m, g, mode, 0.)
+}
+
+// A rectangle's two projected spans are concave over the first quadrant.
+// Their maximum relative to the gap is minimized at an endpoint or where
+// the two normalized spans coincide. Negative limits encode discrete modes.
+fn orientation(f: Frame, width: f64, height: f64, limit: f64) -> Option<(f64, f64, f64)> {
+    let at = |angle| {
+        let (x, y) = Frame { angle, ..f }.bounds();
+        (x <= width + EPS && y <= height + EPS).then_some((angle, x, y))
+    };
+    if limit == 0. {
+        return at(f.angle);
+    }
+    if let Some(hit) = at(0.) {
+        return Some(hit);
+    }
+    let end = limit.abs().min(90.);
+    if let Some(hit) = at(end) {
+        return Some(hit);
+    }
+    if limit < 0. {
+        return None;
+    }
+    let slope = (width * f.h - height * f.w) / (height * f.h - width * f.w);
+    if slope > 0. {
+        let a = slope.atan().to_degrees();
+        if a < end {
+            return at(a);
+        }
+    }
+    None
+}
+fn fit(frames: &mut [Frame], w: f64, h: f64, m: f64, g: f64, mode: u32, limit: f64) -> bool {
     let mut order: Vec<_> = (0..frames.len()).collect();
     order.sort_by(|&i, &j| {
         let key = |f: Frame| {
@@ -122,24 +156,27 @@ pub fn solve(frames: &mut [Frame], w: f64, h: f64, m: f64, g: f64, mode: u32) ->
                 f.w = (scale * (f.weight * f.ratio).sqrt()).max(f.min).min(f.max);
                 f.h = f.w / f.ratio;
             }
-            let (dx, dy) = f.bounds();
             if f.locked == 0. {
-                let cost = |s: &Space| match mode % 3 {
+                let cost = |s: &Space, dx: f64, dy: f64| match mode % 3 {
                     0 => s.t * (w + 1.) + s.l,
                     1 => s.l * (h + 1.) + s.t,
                     _ => (s.r - s.l - dx).min(s.b - s.t - dy),
                 };
-                let Some(s) = spaces
+                let Some((s, angle, dx, dy)) = spaces
                     .iter()
-                    .filter(|s| s.r - s.l + EPS >= dx && s.b - s.t + EPS >= dy)
-                    .min_by(|a, b| cost(a).total_cmp(&cost(b)))
+                    .filter_map(|s| {
+                        orientation(*f, s.r - s.l, s.b - s.t, limit).map(|(a, x, y)| (s, a, x, y))
+                    })
+                    .min_by(|a, b| cost(a.0, a.2, a.3).total_cmp(&cost(b.0, b.2, b.3)))
                 else {
                     ok = false;
                     break;
                 };
+                f.angle = angle;
                 f.x = s.l + dx / 2.;
                 f.y = s.t + dy / 2.;
             }
+            let (dx, dy) = f.bounds();
             subtract(
                 &mut spaces,
                 Space {
@@ -169,17 +206,42 @@ mod wasm {
         std::ptr::addr_of_mut!(DATA).cast()
     }
     #[no_mangle]
-    pub extern "C" fn pack(n: usize, w: f64, h: f64, m: f64, g: f64, mode: u32) -> bool {
+    pub extern "C" fn pack(
+        n: usize,
+        w: f64,
+        h: f64,
+        m: f64,
+        g: f64,
+        mode: u32,
+        limit: f64,
+    ) -> bool {
         if n == 0 || n > 300 {
             return false;
         }
         let fs = unsafe { std::slice::from_raw_parts_mut(buffer().cast::<Frame>(), n) };
-        solve(fs, w, h, m, g, mode)
+        fit(fs, w, h, m, g, mode, limit)
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn narrow_angle_window() {
+        for angle in [27.3, 36.7, 45., 53.8, 61.5] {
+            let f = Frame {
+                w: 1260.,
+                h: 270.,
+                fixed: 1.,
+                ..Default::default()
+            };
+            let (w, h) = Frame { angle, ..f }.bounds();
+            let mut fs = [f];
+            assert!(!fit(&mut fs, w, h, 0., 0., 0, angle - 1.));
+            assert!(fit(&mut fs, w, h, 0., 0., 0, 90.));
+            assert!((fs[0].angle - angle).abs() < EPS);
+            assert!(valid(&fs, w, h, 0., 0.));
+        }
+    }
     #[test]
     fn story() {
         let mut fs = [Frame {

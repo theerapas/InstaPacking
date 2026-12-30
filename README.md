@@ -49,6 +49,8 @@ Click the convergence plot or use the replay slider to inspect candidates. Searc
 
 ## Verification and limits
 
+With auto rotation enabled, selected placement passes try angles that balance the projected width and height against each free space. Free and Limited local searches also pivot around the center or a corner while testing growth against the actual neighbors. Locked frames retain their pose. Rotation Off keeps manual angles. This remains a heuristic, particularly when several frames must move together.
+
 The browser journey in `journey.mjs` uses the built application, real pointer events and generated wide images. It checks both export entry points, partial and unreadable imports, crop displacement in screen pixels, proportional resizing, unlock behavior, recovery of photo mode, preview protection, stopping a search, adding frames, keyboard redo and workspace sizing at two desktop resolutions. Run it separately with `node journey.mjs` after a fresh build.
 
 Run `npm test` for a production build, Rust tests and headless Edge checks. Set BROWSER to another installed Playwright browser channel if needed. Screenshots go in the ignored screens directory. The checks use generated PNGs, including a 74-photo export. They also exercise project reload, fixed frames, invalid layouts, undo, seeded replay, 17 and 300 frames and graph selection. Run `cargo clippy --all-targets -- -D warnings` for Rust linting.

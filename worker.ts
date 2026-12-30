@@ -1,6 +1,92 @@
 import { diamond } from "./diamond";
 import url from "./target/wasm32-unknown-unknown/release/packing.wasm?url";
-import { issue, type F, type P, type NodeData } from "./model";
+import {
+  corners,
+  distance,
+  issue,
+  rad,
+  type F,
+  type P,
+  type NodeData,
+} from "./model";
+
+// Try rotations about the center and the four corners. A corner pivot
+// can keep contact with a neighbor while freeing the opposite edge.
+function refine(p: P, fs: F[], k: number, step: number) {
+  const f = fs[k],
+    limit = p.rotation === "Free" ? 90 : Math.min(90, p.limit);
+  if (f.locked || f.fixed || !limit) return false;
+  const cap = Math.min(
+    f.max,
+    Math.min(
+      ...fs
+        .filter((a) => !a.fixed && !a.locked)
+        .map((a) => Math.sqrt((a.w * a.h) / a.weight)),
+    ) *
+      Math.sqrt(f.weight * f.ratio) *
+      (1 + p.tolerance / 100),
+  );
+  if (cap <= f.w + 1e-6) return false;
+  const neighbors = fs
+    .filter(
+      (a, j) =>
+        j !== k &&
+        Math.hypot(a.x - f.x, a.y - f.y) <
+          2 * Math.hypot(cap, cap / f.ratio) + Math.hypot(a.w, a.h) + 2 * p.g,
+    )
+    .map(corners);
+  const pivot = (w: number, angle: number, x: number, y: number) => {
+    const c = Math.cos(rad(angle)),
+      s = Math.sin(rad(angle));
+    return [
+      (x * w * c - ((y * w) / f.ratio) * s) / 2,
+      (x * w * s + ((y * w) / f.ratio) * c) / 2,
+    ];
+  };
+  let winner = f;
+  for (const a of [f.angle - step, f.angle + step, 0, f.angle]) {
+    if (Math.abs(a) > limit) continue;
+    for (const [x, y] of [
+      [0, 0],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ]) {
+      const [ox, oy] = pivot(f.w, f.angle, x, y);
+      let lo = winner.w,
+        hi = cap;
+      for (let it = 0; it < 10 && hi - lo > 1e-5; it++) {
+        const w = it === 0 ? hi : (lo + hi) / 2;
+        const [dx, dy] = pivot(w, a, x, y);
+        const trial = {
+          ...f,
+          w,
+          h: w / f.ratio,
+          angle: a,
+          x: f.x + ox - dx,
+          y: f.y + oy - dy,
+        };
+        const c = corners(trial);
+        if (
+          c.every(
+            ([u, v]) =>
+              u >= p.m - 1e-7 &&
+              v >= p.m - 1e-7 &&
+              u <= p.w - p.m + 1e-7 &&
+              v <= p.h - p.m + 1e-7,
+          ) &&
+          neighbors.every((b) => distance(c, b) >= p.g - 1e-7)
+        ) {
+          winner = trial;
+          lo = w;
+        } else hi = w;
+      }
+    }
+  }
+  fs[k] = winner;
+  return winner !== f;
+}
 let paused = false;
 self.onmessage = async ({ data: p }: { data: P }) => {
   if (typeof p === "boolean") {
@@ -67,7 +153,13 @@ self.onmessage = async ({ data: p }: { data: P }) => {
           f = fs[k],
           t = 1 - i / p.steps;
         op = "Move #" + (k + 1);
-        if (!f.locked) {
+        if (
+          ["Free", "Limited"].includes(p.rotation) &&
+          i % 3 !== 0 &&
+          refine(p, fs, k, 0.1 + 30 * t * t)
+        ) {
+          op = "Pivot and grow #" + (k + 1);
+        } else if (!f.locked) {
           let d = rand();
           if (d < 0.28 && p.rotation !== "Off") {
             f.angle = angle();
@@ -131,13 +223,26 @@ self.onmessage = async ({ data: p }: { data: P }) => {
             11 * k,
           );
         });
-        ok = api.pack(n, p.w, p.h, p.m, p.g, mode);
+        const adaptive = i === 2 || i === 3 || i % 12 === 0;
+        const limit = !adaptive
+          ? 0
+          : p.rotation === "Free"
+            ? 90
+            : p.rotation === "Limited"
+              ? Math.min(90, p.limit)
+              : p.rotation === "45°"
+                ? -45
+                : p.rotation === "90°"
+                  ? -90
+                  : 0;
+        if (limit) op += " · angle fit";
+        ok = api.pack(n, p.w, p.h, p.m, p.g, mode, limit);
         // Rust allocation can grow memory and detach the input view.
         a = new Float64Array(api.memory.buffer, api.buffer(), 11 * n);
         if (ok)
           order.forEach((j, k) => {
             let f = fs[j];
-            [f.x, f.y, f.w, f.h] = a.slice(k * 11, k * 11 + 4);
+            [f.x, f.y, f.w, f.h, f.angle] = a.subarray(k * 11, k * 11 + 5);
           });
       }
       let problem = ok ? issue(p, fs) : "Placement failed";
