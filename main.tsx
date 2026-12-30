@@ -410,7 +410,7 @@ function App() {
           msg(
             p.method === "Diamond"
               ? "Diamond requires free equal squares · try Hybrid"
-              : "No valid fit found · check locks, sizes and margins",
+              : "No valid fit found · check rotation, locks, sizes and margins",
           );
       }
     };

@@ -88,6 +88,20 @@ function refine(p: P, fs: F[], k: number, step: number) {
   return winner !== f;
 }
 let paused = false;
+// Changing solver settings must not let a previous winning layout bypass
+// the new angle budget. Locked frames and manual-only mode retain their pose.
+function allowed(p: P, f: F) {
+  if (
+    f.locked ||
+    p.method === "Diamond" ||
+    p.rotation === "Off" ||
+    p.rotation === "Free"
+  )
+    return true;
+  if (p.rotation === "Limited") return Math.abs(f.angle) <= p.limit + 1e-7;
+  const unit = p.rotation === "45°" ? 45 : 90;
+  return Math.abs(f.angle - Math.round(f.angle / unit) * unit) < 1e-7;
+}
 self.onmessage = async ({ data: p }: { data: P }) => {
   if (typeof p === "boolean") {
     paused = p;
@@ -192,7 +206,7 @@ self.onmessage = async ({ data: p }: { data: P }) => {
         parent = 0;
         let mode = p.method === "Rows" ? 0 : (i - 1) % 3;
         op = ["Top first", "Left first", "Short edge"][mode];
-        fs = p.fs.map((f) => ({ ...f }));
+        fs = p.fs.map((f) => ({ ...f, angle: allowed(p, f) ? f.angle : 0 }));
         let order = fs.map((_, j) => j);
         if (i > 3) {
           for (let j = n - 1; j > 0; j--) {
@@ -245,7 +259,11 @@ self.onmessage = async ({ data: p }: { data: P }) => {
             [f.x, f.y, f.w, f.h, f.angle] = a.subarray(k * 11, k * 11 + 5);
           });
       }
-      let problem = ok ? issue(p, fs) : "Placement failed";
+      let problem = !ok
+        ? "Placement failed"
+        : fs.some((f) => !allowed(p, f))
+          ? "Outside auto rotation range"
+          : issue(p, fs);
       let coverage = fs.reduce((s, f) => s + f.w * f.h, 0) / (p.w * p.h);
       const free = fs.filter((f) => !f.fixed && !f.locked);
       const sizes = free.map((f) => (f.w * f.h) / f.weight);

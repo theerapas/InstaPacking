@@ -112,13 +112,11 @@ try {
   await page.getByText("Recovered local project").waitFor();
   await memory("Recovered");
   assert.deepEqual((await save()).pics, saved.pics);
-  await page
-    .locator("input[accept*=instapacking]")
-    .setInputFiles({
-      name: "batch.instapacking",
-      mimeType: "application/json",
-      buffer: raw,
-    });
+  await page.locator("input[accept*=instapacking]").setInputFiles({
+    name: "batch.instapacking",
+    mimeType: "application/json",
+    buffer: raw,
+  });
   await page
     .getByText("Wireframe", { exact: true })
     .locator("..")
@@ -135,6 +133,40 @@ try {
   assert.ok((await fs.stat(await d.path())).size > 10000);
   assert.deepEqual(errors, []);
   assert.ok(Math.abs(Math.abs(result.fs[0].angle) - 45) < 0.3);
+  await open({ ...result, name: "Tighten angle" });
+  await page.locator("summary").filter({ hasText: "Solver" }).click();
+  await page.getByLabel("Auto rotation").selectOption("Limited");
+  await click("Optimize");
+  const outcome = page.getByText(/Best layout applied|No valid fit/);
+  await outcome.waitFor();
+  console.log("Switch Free to ±15°:", await outcome.innerText());
+  assert.match(await outcome.innerText(), /No valid fit/);
+  assert.deepEqual((await save()).fs, result.fs);
+  await page.getByLabel("Auto rotation").selectOption("Free");
+  await click("Optimize");
+  await page.getByText(/Best layout applied/).waitFor();
+  await page.screenshot({ path: "screens/rotation.png" });
+  const [wire] = await Promise.all([
+    page.waitForEvent("download"),
+    click("Export"),
+  ]);
+  const pixels = await page.evaluate(
+    async (png) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch("data:image/png;base64," + png)).blob(),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const c = canvas.getContext("2d");
+      c.drawImage(bitmap, 0, 0);
+      const ink = (x, y) =>
+        c.getImageData(x, y, 12, 12).data.some((v) => v < 180);
+      return [bitmap.width, bitmap.height, ink(194, 4), ink(4, 4)];
+    },
+    (await fs.readFile(await wire.path())).toString("base64"),
+  );
+  assert.deepEqual(pixels, [1100, 1100, true, false]);
 } finally {
   await browser.close();
   server.httpServer.close();
