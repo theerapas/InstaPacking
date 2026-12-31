@@ -4,3 +4,29 @@ target/
 *.local
 screens/
 experiments/
+# Local configuration and diagnostics
+.env
+.env.*
+!.env.example
+*.log
+*.pem
+*.key
+.DS_Store
+Thumbs.db
+
+# Saved projects include original photos. Keep local imports and exports private.
+*.instapacking
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[hH][eE][iI][cCfF]
+*.webp
+*.avif
+*.gif
+*.pack
+!/example-17.pack
+!/docs/images/*.png
