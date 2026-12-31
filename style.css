@@ -741,6 +741,23 @@ article {
 .ideas small {
   font-size: 11px;
 }
+.reports {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.reports button {
+  padding: 6px 9px;
+}
+.guidedSearch aside:has(.reports button.on:not(:first-child)) .ideas {
+  display: none;
+}
+.guidedSearch aside > svg {
+  width: 100%;
+  height: auto;
+}
+.guidedSearch .picked,
 .gallery .picked {
   outline: 2px solid #8bd397;
 }

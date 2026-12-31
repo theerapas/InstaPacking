@@ -89,6 +89,7 @@ function Num({
     </label>
   );
 }
+import { Proof } from "./Report";
 import { Setup, Generate } from "./Guide";
 function App() {
   const [p, set] = useState(() => project()),
@@ -1004,6 +1005,7 @@ function App() {
                         Download image
                       </button>
                       <button onClick={saveFile}>Save project</button>
+                      <Proof p={p} />
                     </>
                   )}
                 </fieldset>

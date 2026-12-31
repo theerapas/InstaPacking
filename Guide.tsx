@@ -1,3 +1,4 @@
+import { Report } from "./Report";
 import { useState } from "react";
 import type { P } from "./model";
 import { Picture } from "./Gallery";
@@ -207,6 +208,7 @@ export function Generate({ p, apply }: { p: P; apply: (p: P) => void }) {
                 apply({
                   ...p,
                   rotation: "Free",
+                  seed: a.seed % 2147483648,
                   fs: a.fs.map((f) => ({ ...f, upright: true })),
                 })
               }
@@ -231,6 +233,7 @@ export function Generate({ p, apply }: { p: P; apply: (p: P) => void }) {
       </section>
       <aside>
         <h2>Layout ideas</h2>
+        {a && batch && <Report p={p} b={batch} a={a} pick={pick} />}
         <div className="ideas">
           {list.map((x) => (
             <button
