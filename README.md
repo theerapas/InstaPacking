@@ -93,6 +93,10 @@ Arguments are counts, parallel Rust processes, additional rounds and first seed.
 
 New layout opens Project → Constraints → Generate → Photos → Export. Skip optional constraints by going straight to Generate layouts. Shift-click for group edits. Change a frame’s shape, feature it, pin it or give it an exact size. Return to earlier steps using the top bar. Changing count or canvas size resets frame rules. Advanced editor opens the original full workbench. Guided steps in its toolbar returns to Constraints.
 
+## Search strategies
+
+Guided runs alternate patterned starts, local mutation of archive winners and a cooling random walk that can accept temporary setbacks. Unconstrained equal squares also get a fitted grid. On square canvases those searches can send elite starting points to the Rust basin hopping and L-BFGS solver. The generated geometry passes the editor spacing check before admission. More like this focuses the search on one parent. For long reproducible CPU runs use the native hunt commands below. Interactive time limits are approximate and checked between batches.
+
 ## Comparing layouts
 
 The guided search keeps a bounded Pareto frontier. A layout drops behind if another is at least as full and as unusual and improves one of those scores. Recommended minimizes distance from the two best scores with coverage weighted 1.55. Densest and Wildest choose the two extremes. Additional thumbnails favor different arrangements. Weirdness is a visual heuristic, not a mathematical packing record.
