@@ -1,4 +1,4 @@
-import { generate, shortlist, patterns } from "./explore.ts";
+import { generate, shortlist, patterns, researchStart } from "./explore.ts";
 import { issue, project } from "./model.ts";
 import assert from "node:assert/strict";
 const o = {
@@ -45,3 +45,7 @@ for (const style of patterns) {
   assert.equal(issue(p, a.fs), "");
 }
 assert.equal(generate(p, { ...o, fill: 100 }, 5), undefined);
+const start = researchStart(17, 6630);
+assert.equal(start.length, 51);
+assert.deepEqual(start, researchStart(17, 6630));
+assert.ok(start.some((v, i) => i % 3 === 2 && Math.abs(v) > 0.1));

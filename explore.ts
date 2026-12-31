@@ -1,4 +1,33 @@
-import { issue, rad, type P, type F } from "./model.ts";
+import { issue, rad, project, type P, type F } from "./model.ts";
+
+// Use a fixed trial count so the seed is independent of worker scheduling.
+export function researchStart(n: number, seed: number) {
+  const p = project(n, 1080, 1080);
+  p.g = p.m = 0;
+  const cells = new Map<number, Candidate>();
+  const options: Options = {
+    style: "Surprise me",
+    fill: 60,
+    wild: 100,
+    uniform: 100,
+    rotation: "Free",
+    limit: 45,
+    unique: true,
+    balance: true,
+  };
+  for (let i = 0; i < 5; i++) {
+    const a = generate(p, options, (Math.imul(seed, 17) + i) >>> 0);
+    if (a && a.coverage > (cells.get(a.cell)?.coverage ?? 0))
+      cells.set(a.cell, a);
+  }
+  const choices = shortlist([...cells.values()], options);
+  if (!choices.length) return [];
+  return choices[seed % choices.length].fs.flatMap((f) => [
+    (f.x - 540) / f.w,
+    (f.y - 540) / f.w,
+    rad(f.angle),
+  ]);
+}
 
 export const patterns = [
   "Diagonal",

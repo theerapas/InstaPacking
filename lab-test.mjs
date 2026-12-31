@@ -39,6 +39,14 @@ try {
   await page.reload();
   await click("Packing Lab");
   assert.equal(await page.getByLabel("Next seed").inputValue(), seed);
+  await page.getByLabel("Start with unusual layouts").check();
+  await click("Start search");
+  await page.waitForFunction(
+    (old) => document.querySelector("input[type=number]").value !== old,
+    seed,
+  );
+  await click("Pause search");
+  await shot("lab-pattern");
   await click("Back to projects");
   await click("New layout");
   await page.getByLabel("Frames", { exact: true }).fill("17");

@@ -566,7 +566,7 @@ article {
   width: 100%;
 }
 .bench select,
-.bench input {
+.bench input[type="number"] {
   width: 110px;
 }
 .bench input[type="file"] {

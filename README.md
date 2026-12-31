@@ -85,7 +85,7 @@ npm.cmd run hunt -- 17,74 2 0 1
 node verify.mjs experiments/best-17.pack experiments/best-74.pack
 ```
 
-Arguments are counts, parallel Rust processes, additional rounds and first seed. Each round runs one seed per process per count. Zero rounds means continuous. Type pause, resume or stop followed by Enter. Control takes effect between batches. The Node coordinator sends only counts and seeds to Rust, checks all outputs and replaces the per-count best file before advancing the checkpoint. Relaunch with the same counts and first seed to resume. Only run one native coordinator per workspace at a time. Experiments are ignored by Git. Browser and native checkpoints are separate. Floating point paths can diverge across targets or compilers, so retain the certificate as primary evidence.
+Arguments are counts, parallel Rust processes, additional rounds and first seed. Each round runs one seed per process per count. Zero rounds means continuous. Type pause, resume or stop followed by Enter. Control takes effect between batches. The Node coordinator normally sends counts and seeds to Rust, checks all outputs and replaces the per-count best file before advancing the checkpoint. Relaunch with the same counts and first seed to resume. Only run one native coordinator per workspace at a time. Experiments are ignored by Git. Browser and native checkpoints are separate. Floating point paths can diverge across targets or compilers, so retain the certificate as primary evidence.
 
 `example-17.pack` is an independently generated Windows native witness from seed 1106, side 4.68065411372426. Verify with node verify.mjs example-17.pack. It is a test fixture and does not beat the published reference.
 
@@ -98,3 +98,16 @@ A six-by-six MAP-Elites archive indexes orientation diversity and disruption of 
 Choose Explore beside Optimize. For the diagonal ribbon, try Square, 53 frames, Diagonal, Free and 75% minimum coverage. For a scattered Story choose Chaos, Free and 65%. If rotation is Off, use Allow tilts to opt in. Higher Weirdness favors more unusual candidates. Fine tune changes the size spread, repetition filter, balance preference and time budget. Upright photos can crop more at large angles.
 
 Ideas previews up to 12 alternatives. Layout map shows the fullest result in each populated cell. More like this changes a neighborhood around your choice. Use layout applies a single undoable edit. To preserve a cluster, select those frames in the editor, lock them and Explore again. Settings and the temporary gallery reset on leaving Explore. The project stores the chosen geometry. If no result meets the requested coverage, lower it or loosen other constraints. No result is a proof of impossibility.
+
+### Pattern starts in Packing Lab
+
+Check **Start with unusual layouts** before starting a search. Each trial tries five pattern seeds, selects a valid equal-size starting arrangement if available and then runs the usual compression search. A trial can still return the grid. The best verified side wins. The browser shares a checkpoint across both strategies for each count. Re-select the checkbox after reopening the Lab.
+
+Native example with two processes and one round per count (Node 24)
+
+    npm.cmd run hunt -- 17,53 2 1 6601 explore
+    node verify.mjs experiments/explore-best-17.pack experiments/explore-best-53.pack
+
+The optional explore argument sends starting positions and angles to Rust and uses separate explore-prefixed checkpoints and best files. Extra time per trial may or may not improve the result. A verified file establishes that the packing fits. It cannot establish a world record.
+
+Run **npm.cmd test** for the build, solver tests, benchmarks and local browser journeys, including pattern starts and the Explore gallery. The gallery test uses 74 generated numbered images, checks the Story export dimensions and checks that an impossible coverage request cannot be applied.

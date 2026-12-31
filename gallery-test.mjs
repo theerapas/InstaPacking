@@ -1,6 +1,5 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
-import { verify } from "./certificate.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
@@ -70,15 +69,13 @@ try {
       return c.toDataURL().split(",")[1];
     }),
   );
-  await page
-    .locator("input[multiple]")
-    .setInputFiles(
-      samples.map((data, i) => ({
-        name: i + ".png",
-        mimeType: "image/png",
-        buffer: Buffer.from(data, "base64"),
-      })),
-    );
+  await page.locator("input[multiple]").setInputFiles(
+    samples.map((data, i) => ({
+      name: i + ".png",
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    })),
+  );
   await page.locator(".film img").nth(73).waitFor();
   await click("Explore");
   await page.getByLabel("Style").selectOption("Chaos");
@@ -93,7 +90,9 @@ try {
     page.waitForEvent("download"),
     click("Export"),
   ]);
-  assert.equal(readFileSync(await download.path()).readUInt32BE(20), 1920);
+  const png = readFileSync(await download.path());
+  assert.equal(png.readUInt32BE(16), 1080);
+  assert.equal(png.readUInt32BE(20), 1920);
   await click("Explore");
   await page.getByLabel("Minimum coverage").press("End");
   await click("Generate layouts");

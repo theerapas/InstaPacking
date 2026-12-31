@@ -6,7 +6,8 @@ fn main() {
         let n: usize = parts.next().unwrap().parse().unwrap();
         let seed: u32 = parts.next().unwrap().parse().unwrap();
         assert!((1..=300).contains(&n));
-        println!("{:?}", packing::research::search(n, seed));
+        let initial: Vec<f64> = parts.map(|p| p.parse().unwrap()).collect();
+        println!("{:?}", packing::research::from_pattern(n, seed, &initial));
         io::stdout().flush().unwrap();
     }
 }

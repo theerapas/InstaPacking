@@ -3,11 +3,17 @@ import { certificate } from "./certificate";
 const loaded = fetch(url)
   .then((r) => r.arrayBuffer())
   .then((bytes) => WebAssembly.instantiate(bytes));
-self.onmessage = async ({ data: { n, seed } }) => {
+import { researchStart } from "./explore";
+self.onmessage = async ({ data: { n, seed, creative } }) => {
   try {
     const { instance } = await loaded;
     const api = instance.exports as any;
-    const side = api.research(n, seed);
+    const start = creative ? researchStart(n, seed) : [];
+    if (start.length)
+      new Float64Array(api.memory.buffer, api.buffer(), start.length).set(
+        start,
+      );
+    const side = start.length ? api.patterned(n, seed) : api.research(n, seed);
     const poses = Array.from(
       new Float64Array(api.memory.buffer, api.buffer(), 3 * n),
     );

@@ -25,6 +25,7 @@ function load(n: number) {
   return { proof: grid(n), next: 1, trials: 0 };
 }
 export default function Lab({ close }: { close: () => void }) {
+  const [creative, mix] = useState(false);
   const [n, count] = useState(17),
     [cores, setCores] = useState(1),
     [state, set] = useState(() => load(17)),
@@ -100,7 +101,7 @@ export default function Lab({ close }: { close: () => void }) {
             fail(String(e));
           }
         };
-        w.postMessage({ n, seed: current.next + i });
+        w.postMessage({ n, seed: current.next + i, creative });
       }
     }
     batch();
@@ -168,6 +169,18 @@ export default function Lab({ close }: { close: () => void }) {
                 }
               />
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={creative}
+                onChange={() => mix(!creative)}
+              />
+              Start with unusual layouts
+            </label>
+            <small>
+              Slower per try. Start with a pattern, then squeeze the squares
+              closer together.
+            </small>
           </fieldset>
           <button className="green" onClick={running ? pause : start}>
             {running ? (

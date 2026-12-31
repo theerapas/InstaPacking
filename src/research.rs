@@ -176,6 +176,9 @@ pub fn grid(n: usize) -> Vec<f64> {
     x
 }
 pub fn search(n: usize, seed: u32) -> Vec<f64> {
+    from_pattern(n, seed, &[])
+}
+pub fn from_pattern(n: usize, seed: u32, poses: &[f64]) -> Vec<f64> {
     let mut state = seed;
     let mut rand = || {
         state = state.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -204,6 +207,13 @@ pub fn search(n: usize, seed: u32) -> Vec<f64> {
         } else {
             (rand() - 0.5) * FRAC_PI_2
         };
+    }
+    if poses.len() == 3 * n && poses.iter().all(|v| v.is_finite()) {
+        x[..3 * n].copy_from_slice(poses);
+        repair(&mut x);
+        if x[3 * n] < best[3 * n] {
+            best.clone_from(&x)
+        }
     }
     let mut basin = x.clone();
     for hop in 0..4 {
@@ -238,6 +248,18 @@ pub fn search(n: usize, seed: u32) -> Vec<f64> {
         }
     }
     best
+}
+#[cfg(target_arch = "wasm32")]
+#[no_mangle]
+pub extern "C" fn patterned(n: usize, seed: u32) -> f64 {
+    if !(1..=300).contains(&n) {
+        return 0.;
+    }
+    let x = from_pattern(n, seed, unsafe {
+        std::slice::from_raw_parts(super::wasm::buffer(), 3 * n)
+    });
+    unsafe { std::ptr::copy_nonoverlapping(x.as_ptr(), super::wasm::buffer(), x.len()) }
+    x[3 * n]
 }
 #[cfg(target_arch = "wasm32")]
 #[no_mangle]
