@@ -89,6 +89,7 @@ function Num({
     </label>
   );
 }
+import { Setup, Generate } from "./Guide";
 function App() {
   const [p, set] = useState(() => project()),
     [ready, init] = useState(false),
@@ -134,6 +135,7 @@ function App() {
     worker = useRef<Worker | null>(null),
     file = useRef<HTMLInputElement>(null),
     images = useRef<HTMLInputElement>(null);
+  const [step, go] = useState(0);
   const [exploring, explore] = useState(false);
   const [lab, setLab] = useState(false);
   const [home, welcome] = useState(true),
@@ -173,7 +175,7 @@ function App() {
       .finally(() => init(true));
   }, []);
   useEffect(() => {
-    if (!ready || home) return;
+    if (!ready || home || step === 1) return;
     save("Saving…");
     let t = setTimeout(
       () =>
@@ -183,7 +185,7 @@ function App() {
       450,
     );
     return () => clearTimeout(t);
-  }, [p, ready, photos, home]);
+  }, [p, ready, photos, home, step]);
   function clear() {
     play(false);
     trace([]);
@@ -211,7 +213,9 @@ function App() {
       fs: p.fs.map((f, i) =>
         list.includes(i) &&
         !(f.locked && ["x", "y", "w", "h", "angle"].some((k) => k in a))
-          ? shape(p, { ...f, ...a })
+          ? step
+            ? { ...f, ...a }
+            : shape(p, { ...f, ...a })
           : f,
       ),
     });
@@ -280,7 +284,7 @@ function App() {
     update({
       fs: p.fs.map((f, j) =>
         j === i || f.pic === pic
-          ? shape(p, {
+          ? (step ? (_: P, x: F) => x : shape)(p, {
               ...f,
               pic: j === i ? pic : other,
               u: 0.5,
@@ -341,7 +345,7 @@ function App() {
             : a,
         );
         unused.splice(unused.indexOf(j), 1);
-        return shape(q, { ...f, pic: j });
+        return step ? { ...f, pic: j } : shape(q, { ...f, pic: j });
       });
       if (home) {
         reset(q);
@@ -548,6 +552,7 @@ function App() {
   };
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (step) return;
       if (exploring) {
         if (e.key === "Escape") explore(false);
         return;
@@ -712,6 +717,22 @@ function App() {
       )}
     </>
   );
+  function navigate(n: number) {
+    go(n);
+    fit();
+    pick("Move");
+    if (n) view(n >= 4 || (n === 3 && !!p.pics.length));
+  }
+  function shuffle() {
+    const pics = p.fs.map((f) => f.pic);
+    for (let j = pics.length - 1; j > 0; j--) {
+      const k = Math.floor(Math.random() * (j + 1));
+      [pics[j], pics[k]] = [pics[k], pics[j]];
+    }
+    update({
+      fs: p.fs.map((f, j) => ({ ...f, pic: pics[j], zoom: 1, u: 0.5, v: 0.5 })),
+    });
+  }
   if (exploring)
     return (
       <Explore
@@ -745,7 +766,7 @@ function App() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        importPhotos(Array.from(e.dataTransfer.files));
+        if (!step || step === 4) importPhotos(Array.from(e.dataTransfer.files));
       }}
     >
       <input
@@ -770,7 +791,229 @@ function App() {
           e.target.value = "";
         }}
       />
-      {home ? (
+      {step ? (
+        <>
+          <header className="steps">
+            <strong>InstaPacking</strong>
+            {["Project", "Constraints", "Generate", "Photos", "Export"].map(
+              (s, j) => (
+                <button
+                  key={s}
+                  disabled={busy || j + 1 > step}
+                  className={step === j + 1 ? "on" : ""}
+                  onClick={() => navigate(j + 1)}
+                >
+                  {j + 1} · {s}
+                </button>
+              ),
+            )}
+            <b />
+            <button disabled={busy} onClick={() => navigate(0)}>
+              Advanced editor
+            </button>
+          </header>
+          {step === 1 ? (
+            <Setup
+              p={p}
+              next={(n, w, h) => {
+                if (n !== p.fs.length || w !== p.w || h !== p.h) {
+                  const fresh = project(n, w, h);
+                  reset({
+                    ...p,
+                    w,
+                    h,
+                    fs: fresh.fs.map((f, j) => ({
+                      ...f,
+                      pic: p.fs[j]?.pic ?? -1,
+                      upright: true,
+                    })),
+                    rotation: "Free",
+                    shape: "Square",
+                  });
+                }
+                navigate(2);
+              }}
+            />
+          ) : step === 3 ? (
+            <Generate
+              p={p}
+              apply={(q) => {
+                commit(q);
+                navigate(4);
+              }}
+            />
+          ) : (
+            <div className="body guided">
+              <section
+                className="center"
+                onDoubleClick={() => {
+                  if (step === 4) pick("Crop");
+                }}
+              >
+                <Board
+                  ids={step === 5 ? [] : ids}
+                  {...{ select, zoom, setZoom, offset, setOffset, assign }}
+                  contacts={false}
+                  snap={false}
+                  photos={step > 2}
+                  tool={step === 4 ? "Crop" : "Move"}
+                  p={p}
+                  disabled={busy || step === 5}
+                  change={(fs) => update({ fs })}
+                />
+                {step === 4 && (
+                  <div className="film">
+                    {p.pics.map((a, j) => (
+                      <img
+                        draggable
+                        onDragStart={(e) =>
+                          e.dataTransfer.setData("text/plain", String(j))
+                        }
+                        key={j}
+                        src={a.thumb}
+                        title={a.name}
+                        onClick={() => assign(j, i)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+              <aside>
+                <fieldset disabled={busy}>
+                  {step === 2 ? (
+                    <>
+                      <h2>Any special requests?</h2>
+                      <p>
+                        Optional. Select a frame, or Shift-click several. Drag
+                        to move, then pin to keep them there.
+                      </p>
+                      <button className="green" onClick={() => navigate(3)}>
+                        Generate layouts →
+                      </button>
+                      <h3>
+                        {ids.length > 1
+                          ? ids.length + " frames selected"
+                          : "Frame " + (i + 1)}
+                      </h3>
+                      {check("Pin in place", f.locked, (locked) =>
+                        patch({ locked }),
+                      )}
+                      {!f.locked && (
+                        <>
+                          {check("Exact size", f.fixed, (fixed) =>
+                            patch({
+                              fixed,
+                              ratio: fixed ? f.ratio : f.w / f.h,
+                            }),
+                          )}
+                          {f.fixed ? (
+                            <>
+                              <Num
+                                label="Width (px)"
+                                min={1}
+                                value={f.w}
+                                on={(w) => patch({ w })}
+                              />
+                              <Num
+                                label="Height (px)"
+                                min={1}
+                                value={f.h}
+                                on={(h) => patch({ h })}
+                              />
+                            </>
+                          ) : (
+                            <>
+                              {check("Make bigger", f.weight > 1, (on) =>
+                                patch({ weight: on ? 2 : 1 }),
+                              )}
+                              {opts(
+                                "Shape",
+                                String(f.ratio),
+                                ["1", "1.5", "0.75"],
+                                (v) => patch({ ratio: +v, h: f.w / +v }),
+                              )}
+                              <small>1 square · 1.5 wide · 0.75 tall</small>
+                            </>
+                          )}
+                        </>
+                      )}
+                      <h3>All frames</h3>
+                      <Num
+                        label="Gap (px)"
+                        value={p.g}
+                        on={(g) => update({ g })}
+                      />
+                      <Num
+                        label="Margin (px)"
+                        value={p.m}
+                        on={(m) => update({ m })}
+                      />
+                      <small>
+                        Use zero for both to give pictures the most room.
+                      </small>
+                    </>
+                  ) : step === 4 ? (
+                    <>
+                      <h2>Add photos</h2>
+                      <p>
+                        {p.fs.length - empty} of {p.fs.length} filled
+                      </p>
+                      <button
+                        className="green"
+                        onClick={() => images.current?.click()}
+                      >
+                        Import photos
+                      </button>
+                      <p>
+                        Drop pictures here. Click a frame and choose a thumbnail
+                        to swap. Drag inside a frame to crop.
+                      </p>
+                      <Num
+                        label="Zoom"
+                        min={1}
+                        max={10}
+                        value={f.zoom}
+                        on={(zoom) => patch({ zoom })}
+                      />
+                      <button onClick={shuffle}>Shuffle photos</button>
+                      <button
+                        disabled={!!hint}
+                        className="green"
+                        onClick={() => navigate(5)}
+                      >
+                        Review export →
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <h2>Export</h2>
+                      {opts("Format", format, ["png", "jpeg"], fmt)}
+                      <label>
+                        Background
+                        <input
+                          type="color"
+                          value={p.bg}
+                          onChange={(e) => update({ bg: e.target.value })}
+                        />
+                      </label>
+                      <button
+                        className="green"
+                        onClick={exportFile}
+                        disabled={exportBlock}
+                      >
+                        Download image
+                      </button>
+                      <button onClick={saveFile}>Save project</button>
+                    </>
+                  )}
+                </fieldset>
+                <p>{step === 2 ? "" : hint}</p>
+                <small role="status">{status}</small>
+              </aside>
+            </div>
+          )}
+        </>
+      ) : home ? (
         <div className="welcome">
           <section>
             <strong>
@@ -779,16 +1022,22 @@ function App() {
             <h1>Start a project</h1>
             <p>Arrange photos now or design a layout with empty frames.</p>
             <div className="choices">
-              <button disabled={frozen} onClick={() => setLab(true)}>
-                Packing Lab
-              </button>
               <button
                 className="green"
                 disabled={frozen}
-                onClick={() => modal("New project")}
+                onClick={() => {
+                  reset({ ...project(), rotation: "Free" });
+                  go(1);
+                }}
               >
-                <Grid2x2 />
                 New layout
+              </button>
+              <button disabled={frozen} onClick={() => setLab(true)}>
+                Packing Lab
+              </button>
+              <button disabled={frozen} onClick={() => modal("New project")}>
+                <Grid2x2 />
+                Advanced editor
               </button>
               <button disabled={frozen} onClick={() => images.current?.click()}>
                 <ImagePlus />
@@ -847,6 +1096,9 @@ function App() {
           <header>
             <Copy className="logo" />
             <strong>InstaPacking</strong>
+            <button disabled={readOnly} onClick={() => navigate(2)}>
+              Guided steps
+            </button>
             <button
               disabled={readOnly}
               onClick={() => {

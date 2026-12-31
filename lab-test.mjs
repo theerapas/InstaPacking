@@ -48,7 +48,7 @@ try {
   await click("Pause search");
   await shot("lab-pattern");
   await click("Back to projects");
-  await click("New layout");
+  await click("Advanced editor");
   await page.getByLabel("Frames", { exact: true }).fill("17");
   await click("Square");
   await click("Create");

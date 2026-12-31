@@ -89,6 +89,10 @@ Arguments are counts, parallel Rust processes, additional rounds and first seed.
 
 `example-17.pack` is an independently generated Windows native witness from seed 1106, side 4.68065411372426. Verify with node verify.mjs example-17.pack. It is a test fixture and does not beat the published reference.
 
+## Guided steps
+
+New layout opens Project → Constraints → Generate → Photos → Export. Skip optional constraints by going straight to Generate layouts. Shift-click for group edits. Change a frame’s shape, feature it, pin it or give it an exact size. Return to earlier steps using the top bar. Changing count or canvas size resets frame rules. Advanced editor opens the original full workbench. Guided steps in its toolbar returns to Constraints.
+
 ## Creative exploration
 
 Explore searches for visual variety while preserving canvas bounds, gaps, locked poses and exact dimensions. Position projection uses the shallowest separating-axis penetration, with contact torque for Free or Limited rotation. The search starts with several geometric fields and mutates earlier winners. It tries the requested minimum area first and then grows the frames. Failed fits never enter the gallery.

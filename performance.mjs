@@ -53,7 +53,7 @@ async function solve(p) {
 }
 try {
   await page.goto(server.resolvedUrls.local[0]);
-  await click("New layout");
+  await click("Advanced editor");
   await page.getByLabel("Automatically optimize").uncheck();
   await click("Create");
   await page.getByText("Saved locally").waitFor();

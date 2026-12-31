@@ -18,7 +18,7 @@ try {
   await page.getByText("Start a project").waitFor();
   assert.equal(await page.locator("[data-frame]").count(), 0);
 
-  await click("New layout");
+  await click("Advanced editor");
   await page.getByLabel("Automatically optimize").uncheck();
   await page.getByLabel("Frames", { exact: true }).fill("53");
   await click("Square");

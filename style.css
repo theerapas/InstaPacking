@@ -1,3 +1,45 @@
+.steps button {
+  padding: 7px 10px;
+}
+.steps strong {
+  margin-right: 15px;
+}
+.guided aside {
+  width: 300px;
+  padding: 22px;
+  overflow: auto;
+  line-height: 1.5;
+}
+.guided fieldset,
+.welcome form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.guided p,
+.guided h2,
+.guided h3 {
+  margin: 3px 0;
+}
+.guided button,
+.welcome form button {
+  justify-content: center;
+  min-height: 36px;
+}
+.sizes {
+  display: flex;
+  gap: 10px;
+}
+.sizes button {
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 6px;
+  justify-content: end !important;
+}
+.guided .center {
+  min-height: 0;
+}
 * {
   box-sizing: border-box;
 }
