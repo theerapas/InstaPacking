@@ -88,3 +88,9 @@ node verify.mjs experiments/best-17.pack experiments/best-74.pack
 Arguments are counts, parallel Rust processes, additional rounds and first seed. Each round runs one seed per process per count. Zero rounds means continuous. Type pause, resume or stop followed by Enter. Control takes effect between batches. The Node coordinator sends only counts and seeds to Rust, checks all outputs and replaces the per-count best file before advancing the checkpoint. Relaunch with the same counts and first seed to resume. Only run one native coordinator per workspace at a time. Experiments are ignored by Git. Browser and native checkpoints are separate. Floating point paths can diverge across targets or compilers, so retain the certificate as primary evidence.
 
 `example-17.pack` is an independently generated Windows native witness from seed 1106, side 4.68065411372426. Verify with node verify.mjs example-17.pack. It is a test fixture and does not beat the published reference.
+
+## Creative exploration
+
+Explore searches for visual variety while preserving canvas bounds, gaps, locked poses and exact dimensions. Position projection uses the shallowest separating-axis penetration, with contact torque for Free or Limited rotation. The search starts with several geometric fields and mutates earlier winners. It tries the requested minimum area first and then grows the frames. Failed fits never enter the gallery.
+
+A six-by-six MAP-Elites archive indexes orientation diversity and disruption of repeated rows and columns. Each occupied cell retains its highest-coverage layout. A bounded secondary collection keeps unusual alternatives. Ranking also considers clusters, interlocking, balance and novelty using a coarse spatial signature. Scores are artistic heuristics. The independent issue check runs on every candidate admitted. Run node explore-test.mjs with Node 24 for geometric regressions.
