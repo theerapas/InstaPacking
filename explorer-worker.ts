@@ -15,11 +15,11 @@ self.onmessage = ({
   let previous = start,
     trials = 0,
     valid = 0;
-  while (performance.now() - start < seconds * 1000 || !trials) {
+  while (true) {
     const pool = Array.from(cells.values());
     const parent =
       source ||
-      (trials % 3 === 2
+      (pool.length && trials % 3 === 2
         ? pool[Math.floor(trials / 3) % pool.length]
         : undefined);
     const a = generate(p, o, (seed + trials++) >>> 0, parent);
@@ -45,6 +45,7 @@ self.onmessage = ({
         valid,
         done: now - start >= seconds * 1000,
       });
+      if (now - start >= seconds * 1000) break;
     }
   }
 };

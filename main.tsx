@@ -51,6 +51,7 @@ import {
 import { Board } from "./board";
 import { Graph } from "./graphs";
 import "./style.css";
+import Explore from "./Gallery";
 import Lab from "./Lab";
 function Num({
   label,
@@ -133,6 +134,7 @@ function App() {
     worker = useRef<Worker | null>(null),
     file = useRef<HTMLInputElement>(null),
     images = useRef<HTMLInputElement>(null);
+  const [exploring, explore] = useState(false);
   const [lab, setLab] = useState(false);
   const [home, welcome] = useState(true),
     [recent, remember] = useState(false),
@@ -546,6 +548,10 @@ function App() {
   };
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (exploring) {
+        if (e.key === "Escape") explore(false);
+        return;
+      }
       if (e.key === "Escape") {
         play(false);
         open("");
@@ -706,6 +712,20 @@ function App() {
       )}
     </>
   );
+  if (exploring)
+    return (
+      <Explore
+        p={p}
+        photos={photos}
+        close={() => explore(false)}
+        apply={(q) => {
+          commit(q);
+          fit();
+          explore(false);
+          msg("Layout applied · Undo to go back");
+        }}
+      />
+    );
   if (lab) return <Lab close={() => setLab(false)} />;
   return (
     <main
@@ -1254,14 +1274,23 @@ function App() {
                         </button>
                       </>
                     ) : (
-                      <button
-                        className="green"
-                        disabled={busy}
-                        onClick={optimize}
-                      >
-                        <Zap />
-                        {preview >= 0 ? "Branch from preview" : "Optimize"}
-                      </button>
+                      <>
+                        <button
+                          className="raised"
+                          disabled={readOnly}
+                          onClick={() => explore(true)}
+                        >
+                          Explore
+                        </button>
+                        <button
+                          className="green"
+                          disabled={busy}
+                          onClick={optimize}
+                        >
+                          <Zap />
+                          {preview >= 0 ? "Branch from preview" : "Optimize"}
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
