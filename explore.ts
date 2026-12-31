@@ -226,7 +226,7 @@ function aUpdate(
   v.y = (Math.abs(v.s) * f.w + Math.abs(v.c) * f.h) / 2;
 }
 
-function measure(
+export function measure(
   p: P,
   fs: F[],
   pattern: string,

@@ -4,7 +4,7 @@ import { box, issue, type P, type F } from "./model";
 import { patterns, shortlist, type Candidate, type Options } from "./explore";
 
 const color = ["#62ab97", "#78a8dd", "#db94ac", "#dfb477", "#91b683"];
-function Picture({
+export function Picture({
   p,
   fs,
   photos,

@@ -93,6 +93,10 @@ Arguments are counts, parallel Rust processes, additional rounds and first seed.
 
 New layout opens Project → Constraints → Generate → Photos → Export. Skip optional constraints by going straight to Generate layouts. Shift-click for group edits. Change a frame’s shape, feature it, pin it or give it an exact size. Return to earlier steps using the top bar. Changing count or canvas size resets frame rules. Advanced editor opens the original full workbench. Guided steps in its toolbar returns to Constraints.
 
+## Comparing layouts
+
+The guided search keeps a bounded Pareto frontier. A layout drops behind if another is at least as full and as unusual and improves one of those scores. Recommended minimizes distance from the two best scores with coverage weighted 1.55. Densest and Wildest choose the two extremes. Additional thumbnails favor different arrangements. Weirdness is a visual heuristic, not a mathematical packing record.
+
 ## Creative exploration
 
 Explore searches for visual variety while preserving canvas bounds, gaps, locked poses and exact dimensions. Position projection uses the shallowest separating-axis penetration, with contact torque for Free or Limited rotation. The search starts with several geometric fields and mutates earlier winners. It tries the requested minimum area first and then grows the frames. Failed fits never enter the gallery.
