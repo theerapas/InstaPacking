@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
-import { verify } from "./certificate.ts";
+import { verify } from "../frontend/solver/certificate.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
@@ -32,7 +32,7 @@ try {
   ]);
   const v = verify(readFileSync(await d.path(), "utf8"));
   assert.ok(v.side < 5);
-  await page.locator('input[accept=".pack"]').setInputFiles("example-17.pack");
+  await page.locator('input[accept=".pack"]').setInputFiles("examples/example-17.pack");
   await page.getByText(/Verified file/).waitFor();
   await shot("native-best");
   const seed = await page.getByLabel("Next seed").inputValue();

@@ -1,9 +1,9 @@
-import url from "./target/wasm32-unknown-unknown/release/packing.wasm?url";
-import { certificate } from "./certificate";
+import url from "../../target/wasm32-unknown-unknown/release/packing.wasm?url";
+import { certificate } from "../solver/certificate";
 const loaded = fetch(url)
   .then((r) => r.arrayBuffer())
   .then((bytes) => WebAssembly.instantiate(bytes));
-import { researchStart } from "./explore";
+import { researchStart } from "../solver/explore";
 self.onmessage = async ({ data: { n, seed, creative } }) => {
   try {
     const { instance } = await loaded;

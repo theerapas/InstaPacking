@@ -1,4 +1,4 @@
-import type { P, F } from "./model";
+import type { P, F } from "../model";
 
 // Interleaved rows share the empty corners of adjacent diamonds.
 // Their center spacing along either local frame axis is side + gap.

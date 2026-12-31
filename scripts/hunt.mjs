@@ -8,8 +8,8 @@ import {
   writeFileSync,
   renameSync,
 } from "node:fs";
-import { verify, certificate, references } from "./certificate.ts";
-import { researchStart } from "./explore.ts";
+import { verify, certificate, references } from "../frontend/solver/certificate.ts";
+import { researchStart } from "../frontend/solver/explore.ts";
 const creative = process.argv[6] === "explore";
 const [list = "17", workers = "2", rounds = "0", seed = "1"] =
   process.argv.slice(2);

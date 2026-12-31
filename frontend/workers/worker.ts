@@ -1,5 +1,5 @@
-import { diamond } from "./diamond";
-import url from "./target/wasm32-unknown-unknown/release/packing.wasm?url";
+import { diamond } from "../solver/diamond";
+import url from "../../target/wasm32-unknown-unknown/release/packing.wasm?url";
 import {
   corners,
   distance,
@@ -8,7 +8,7 @@ import {
   type F,
   type P,
   type NodeData,
-} from "./model";
+} from "../model";
 
 // Try rotations about the center and the four corners. A corner pivot
 // can keep contact with a neighbor while freeing the opposite edge.

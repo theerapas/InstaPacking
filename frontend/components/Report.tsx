@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
-import { references, verify, certificate } from "./certificate";
-import { rad, type P, type F } from "./model";
-import { download } from "./io";
-import type { Batch, Idea } from "./front";
+import { references, verify, certificate } from "../solver/certificate";
+import { rad, type P, type F } from "../model";
+import { download } from "../io";
+import type { Batch, Idea } from "../solver/front";
 function side(p: P, fs: F[]) {
   const w = fs[0].w;
   return p.w === p.h &&

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type NodeData, type P } from "./model";
+import { type NodeData, type P } from "../model";
 export function Graph({
   nodes,
   best,

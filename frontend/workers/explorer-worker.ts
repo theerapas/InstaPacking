@@ -1,5 +1,5 @@
-import { generate, novelty, type Options, type Candidate } from "./explore";
-import type { P } from "./model";
+import { generate, novelty, type Options, type Candidate } from "../solver/explore";
+import type { P } from "../model";
 
 // A density champion per descriptor cell plus a small bank of unusual
 // examples. Keep the latter so a denser replacement cannot erase a favorite.

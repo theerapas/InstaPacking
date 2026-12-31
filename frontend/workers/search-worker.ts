@@ -1,7 +1,7 @@
-import { generate, measure, type Options } from "./explore";
-import { issue, rad, type P } from "./model";
-import { frontier, type Batch, type Idea } from "./front";
-import url from "./target/wasm32-unknown-unknown/release/packing.wasm?url";
+import { generate, measure, type Options } from "../solver/explore";
+import { issue, rad, type P } from "../model";
+import { frontier, type Batch, type Idea } from "../solver/front";
+import url from "../../target/wasm32-unknown-unknown/release/packing.wasm?url";
 const engine = fetch(url)
   .then((r) => r.arrayBuffer())
   .then((b) => WebAssembly.instantiate(b));

@@ -1,9 +1,9 @@
 import { Report } from "./Report";
 import { useState } from "react";
-import { issue, type P } from "./model";
+import { issue, type P } from "../model";
 import { Picture } from "./Gallery";
 import { useEffect, useRef } from "react";
-import { rank, type Batch, type Idea } from "./front";
+import { rank, type Batch, type Idea } from "../solver/front";
 export function Setup({
   p,
   next,
@@ -103,7 +103,7 @@ export function Generate({ p, apply }: { p: P; apply: (p: P) => void }) {
     seed = useRef(p.seed);
   function start(source?: Idea) {
     ref.current?.terminate();
-    const w = new Worker(new URL("./search-worker.ts", import.meta.url), {
+    const w = new Worker(new URL("../workers/search-worker.ts", import.meta.url), {
       type: "module",
     });
     ref.current = w;

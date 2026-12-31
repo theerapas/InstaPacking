@@ -16,6 +16,12 @@ Fit 1–300 pictures into a Story, post, square or custom canvas. Choose a layou
 
 ![Step 4. Review the 1080 × 1080 square, download the image and save an editable project separately.](docs/images/review.png)
 
+## Advanced editor
+
+Choose **Advanced editor** at the top of any guided step to fine-tune the layout. For example, select your favorite picture, turn on **Lock position and size**, then click **Optimize** to rearrange the other frames around it.
+
+![Advanced editor with a selected sunset illustration, a frame list on the left and controls for position, size, rotation and locking on the right.](docs/images/advanced.png)
+
 ## Run locally
 
 Use Node.js 24 with npm and a stable Rust toolchain installed through rustup. From the repository root, run

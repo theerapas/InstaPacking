@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { certificate, scale, verify, references } from "./certificate";
-import { download } from "./io";
+import { certificate, scale, verify, references } from "../solver/certificate";
+import { download } from "../io";
 import { Copy, Download, Play, Pause } from "lucide-react";
 function grid(n: number) {
   const m = Math.ceil(Math.sqrt(n)),
@@ -62,7 +62,7 @@ export default function Lab({ close }: { close: () => void }) {
     pool.current = Array.from(
       { length: cores },
       () =>
-        new Worker(new URL("./lab-worker.ts", import.meta.url), {
+        new Worker(new URL("../workers/lab-worker.ts", import.meta.url), {
           type: "module",
         }),
     );

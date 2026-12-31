@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { type P, type F, box, corners, distance, rad } from "./model";
+import { type P, type F, box, corners, distance, rad } from "../model";
 export function Board({
   p,
   select,

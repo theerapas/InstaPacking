@@ -49,11 +49,11 @@ import {
   autosave,
   restore,
 } from "./io";
-import { Board } from "./board";
-import { Graph } from "./graphs";
+import { Board } from "./components/board";
+import { Graph } from "./components/graphs";
 import "./style.css";
-import Explore from "./Gallery";
-import Lab from "./Lab";
+import Explore from "./components/Gallery";
+import Lab from "./components/Lab";
 function Num({
   label,
   value,
@@ -90,8 +90,8 @@ function Num({
     </label>
   );
 }
-import { Proof } from "./Report";
-import { Setup, Generate } from "./Guide";
+import { Proof } from "./components/Report";
+import { Setup, Generate } from "./components/Guide";
 function App() {
   const [p, set] = useState(() => project()),
     [ready, init] = useState(false),
@@ -421,7 +421,7 @@ function App() {
     run(true);
     resize(Math.max(height, 170));
     msg("Searching…");
-    let w = new Worker(new URL("./worker.ts", import.meta.url), {
+    let w = new Worker(new URL("./workers/worker.ts", import.meta.url), {
       type: "module",
     });
     worker.current = w;

@@ -5,13 +5,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "npm run build && cargo test && node benchmark.mjs && node explore-test.mjs && node lab-test.mjs && node smoke.mjs && node journey.mjs && node gallery-test.mjs && node guide-test.mjs",
+    "test": "npm run build && cargo test && node scripts/benchmark.mjs && node tests/explore-test.mjs && node tests/lab-test.mjs && node tests/smoke.mjs && node tests/journey.mjs && node tests/gallery-test.mjs && node tests/guide-test.mjs",
     "wasm": "cargo build --release --lib --target wasm32-unknown-unknown",
     "predev": "npm run wasm",
     "prebuild": "npm run wasm",
     "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort --open",
-    "benchmark": "npm run wasm && node benchmark.mjs",
-    "hunt": "cargo build --release --bin hunt && node hunt.mjs"
+    "benchmark": "npm run wasm && node scripts/benchmark.mjs",
+    "hunt": "cargo build --release --bin hunt && node scripts/hunt.mjs"
   },
   "dependencies": {
     "heic-to": "^1.6.7",

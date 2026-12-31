@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useId } from "react";
 import { Shuffle, X, WandSparkles, Grid2X2, ChartScatter } from "lucide-react";
-import { box, issue, type P, type F } from "./model";
-import { patterns, shortlist, type Candidate, type Options } from "./explore";
+import { box, issue, type P, type F } from "../model";
+import { patterns, shortlist, type Candidate, type Options } from "../solver/explore";
 
 const color = ["#62ab97", "#78a8dd", "#db94ac", "#dfb477", "#91b683"];
 export function Picture({
@@ -123,7 +123,7 @@ export default function Explore({
     choose(undefined);
     put(empty);
     const worker = new Worker(
-      new URL("./explorer-worker.ts", import.meta.url),
+      new URL("../workers/explorer-worker.ts", import.meta.url),
       { type: "module" },
     );
     ref.current = worker;

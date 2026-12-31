@@ -1,5 +1,5 @@
-import { generate, shortlist, patterns, researchStart } from "./explore.ts";
-import { issue, project } from "./model.ts";
+import { generate, shortlist, patterns, researchStart } from "../frontend/solver/explore.ts";
+import { issue, project } from "../frontend/model.ts";
 import assert from "node:assert/strict";
 const o = {
   style: "Surprise me",

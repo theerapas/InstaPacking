@@ -28,5 +28,5 @@ Thumbs.db
 *.avif
 *.gif
 *.pack
-!/example-17.pack
+!/examples/example-17.pack
 !/docs/images/*.png

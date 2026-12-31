@@ -1,4 +1,4 @@
-import { verify } from "./certificate.ts";
+import { verify } from "../frontend/solver/certificate.ts";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";

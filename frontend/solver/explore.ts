@@ -1,4 +1,4 @@
-import { issue, rad, project, type P, type F } from "./model.ts";
+import { issue, rad, project, type P, type F } from "../model.ts";
 
 // Use a fixed trial count so the seed is independent of worker scheduling.
 export function researchStart(n: number, seed: number) {

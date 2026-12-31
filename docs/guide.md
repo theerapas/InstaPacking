@@ -4,6 +4,19 @@
 
 Run commands from the repository root.
 
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| `frontend/` | React entry point, styles, project model, photo import and export |
+| `frontend/components/` | Guided workflow, editor views, charts and Packing Lab |
+| `frontend/solver/` | Layout search, ranking and certificate verification |
+| `frontend/workers/` | Background searches, WebAssembly loading and HEIC conversion |
+| `src/` | Rust packing engine and native command-line tools |
+| `tests/` | Geometry regressions and browser journeys |
+| `scripts/` | Benchmarks, native search coordinator and certificate verifier |
+| `examples/` | Sample packing certificate |
+
 ## Design contract
 
 The editor owns images and undo history. A worker searches geometry only. A separate check guards final output. Solver scores describe candidates found within a budget and carry no optimality guarantee. Preserve a valid starting arrangement when experiments fail. Never silently move a locked frame or export an invalid overlap.
@@ -49,13 +62,13 @@ Click the convergence plot or use the replay slider to inspect candidates. Searc
 
 With auto rotation enabled, selected placement passes try angles that balance the projected width and height against each free space. Free and Limited local searches also pivot around the center or a corner while testing growth against the actual neighbors. Locked frames retain their pose. Rotation Off keeps manual angles. This remains a heuristic, particularly when several frames must move together.
 
-The browser journey in `journey.mjs` uses the built application, real pointer events and generated wide images. It checks both export entry points, partial and unreadable imports, crop displacement in screen pixels, proportional resizing, unlock behavior, recovery of photo mode, preview protection, stopping a search, adding frames, keyboard redo and workspace sizing at two desktop resolutions. Run it separately with `node journey.mjs` after a fresh build.
+The browser journey in `tests/journey.mjs` uses the built application, real pointer events and generated wide images. It checks both export entry points, partial and unreadable imports, crop displacement in screen pixels, proportional resizing, unlock behavior, recovery of photo mode, preview protection, stopping a search, adding frames, keyboard redo and workspace sizing at two desktop resolutions. Run it separately with `node tests/journey.mjs` after a fresh build.
 
 Run `npm test` for a production build, Rust tests and headless Edge checks. Set BROWSER to another installed Playwright browser channel if needed. Screenshots go in the ignored screens directory. The checks use generated PNGs, including a 74-photo export. They also exercise project reload, fixed frames, invalid layouts, undo, seeded replay, 17 and 300 frames and graph selection. Run `cargo clippy --all-targets -- -D warnings` for Rust linting.
 
-The current desktop editor uses SVG for interactive views, PNG/JPEG output and a single local autosave slot. JPEG, PNG, WebP, GIF and AVIF imports depend on browser decoding. HEIC and HEIF still photos are converted on this device to high-quality JPEG copies by a bundled heic-to worker. The worker loads only on demand and is recycled every six photos. Keep original HEIC files for metadata, HDR and auxiliary images. Open Why skipped? for per-file errors. Imported copies are stored as binary blobs with 320 px previews. Export decodes one original at a time. Portable files remain JSON with embedded image copies, written and read one photo per line. Older single-line projects still open through the full JSON reader. Large libraries can exhaust browser storage. Save portable copies and retain the original images. The default tests use synthetic images. For an optional local Edge test run `node batch-test.mjs "folder"` with 1–300 supported photos. It imports the folder, exports a Story and reopens a portable project in a temporary browser profile. Originals stay untouched.
+The current desktop editor uses SVG for interactive views, PNG/JPEG output and a single local autosave slot. JPEG, PNG, WebP, GIF and AVIF imports depend on browser decoding. HEIC and HEIF still photos are converted on this device to high-quality JPEG copies by a bundled heic-to worker. The worker loads only on demand and is recycled every six photos. Keep original HEIC files for metadata, HDR and auxiliary images. Open Why skipped? for per-file errors. Imported copies are stored as binary blobs with 320 px previews. Export decodes one original at a time. Portable files remain JSON with embedded image copies, written and read one photo per line. Older single-line projects still open through the full JSON reader. Large libraries can exhaust browser storage. Save portable copies and retain the original images. The default tests use synthetic images. For an optional local Edge test run `node tests/batch-test.mjs "folder"` with 1–300 supported photos. It imports the folder, exports a Story and reopens a portable project in a temporary browser profile. Originals stay untouched.
 
-After building, run `node performance.mjs` to check a tight diagonal fit, the 74-frame search trace and a 12-JPEG save and recovery cycle. The reported Edge JavaScript heap and backing storage after garbage collection exclude browser-managed blob storage, image caches, GPU memory and the solver worker. These figures measure retained memory in the editor script, not peak process RAM.
+After building, run `node scripts/performance.mjs` to check a tight diagonal fit, the 74-frame search trace and a 12-JPEG save and recovery cycle. The reported Edge JavaScript heap and backing storage after garbage collection exclude browser-managed blob storage, image caches, GPU memory and the solver worker. These figures measure retained memory in the editor script, not peak process RAM.
 
 ## Project creation
 
@@ -67,9 +80,9 @@ Hybrid with Free rotation on an equal-weight square project periodically tries t
 
 ## Certificates and comparison
 
-Use Node 24. Run npm run benchmark and node verify.mjs path/to/result.pack. The first line is count, seed and side as integers. Each next line is centered x, y and tangent of half-angle. Divide side, x, y and tangent by 10^14. The independent BigInt verifier obtains exact rational sine and cosine via the half-angle identities, tests all boundary inequalities and checks separating axes of both squares for every pair. Touching is permitted. It certifies this rounded witness only. It proves neither optimality nor novelty.
+Use Node 24. Run npm run benchmark and node scripts/verify.mjs path/to/result.pack. The first line is count, seed and side as integers. Each next line is centered x, y and tangent of half-angle. Divide side, x, y and tangent by 10^14. The independent BigInt verifier obtains exact rational sine and cosine via the half-angle identities, tests all boundary inequalities and checks separating axes of both squares for every pair. Touching is permitted. It certifies this rounded witness only. It proves neither optimality nor novelty.
 
-The offline reference subset in certificate.ts is rounded from https://kingbird.myphotos.cc/packing/squares_in_squares.html and https://squaremath.org/cases/74.html . Refresh before any claim. Smaller sides are better. Compare with the same count, equal unit squares, no margin and no spacing. Share only verified coordinates and reproduction details after independent review. Nothing is submitted automatically.
+The offline reference subset in frontend/solver/certificate.ts is rounded from https://kingbird.myphotos.cc/packing/squares_in_squares.html and https://squaremath.org/cases/74.html . Refresh before any claim. Smaller sides are better. Compare with the same count, equal unit squares, no margin and no spacing. Share only verified coordinates and reproduction details after independent review. Nothing is submitted automatically.
 
 ## Packing Lab and native runs
 
@@ -80,12 +93,12 @@ From the project directory run the following with Node 24 and Cargo.
 ```powershell
 npm.cmd run hunt -- 17,74 2 10 1
 npm.cmd run hunt -- 17,74 2 0 1
-node verify.mjs experiments/best-17.pack experiments/best-74.pack
+node scripts/verify.mjs experiments/best-17.pack experiments/best-74.pack
 ```
 
 Arguments are counts, parallel Rust processes, additional rounds and first seed. Each round runs one seed per process per count. Zero rounds means continuous. Type pause, resume or stop followed by Enter. Control takes effect between batches. The Node coordinator normally sends counts and seeds to Rust, checks all outputs and replaces the per-count best file before advancing the checkpoint. Relaunch with the same counts and first seed to resume. Only run one native coordinator per workspace at a time. Experiments are ignored by Git. Browser and native checkpoints are separate. Floating point paths can diverge across targets or compilers, so retain the certificate as primary evidence.
 
-`example-17.pack` is an independently generated Windows native witness from seed 1106, side 4.68065411372426. Verify with node verify.mjs example-17.pack. It is a test fixture and does not beat the published reference.
+`examples/example-17.pack` is an independently generated Windows native witness from seed 1106, side 4.68065411372426. Verify with node scripts/verify.mjs examples/example-17.pack. It is a test fixture and does not beat the published reference.
 
 ## Guided steps
 
@@ -93,7 +106,7 @@ New layout opens Project → Constraints → Generate → Photos → Export. Ski
 
 ## Photos and downloads
 
-Import or drop files in Photos. Select a frame and click a thumbnail to swap, drag to pan the crop or change Zoom. Shuffle resets crops. Export when all frames have pictures. Choose PNG or JPEG, JPEG quality, background and half, original or double resolution (up to 8192 pixels per side). Save project includes photo data. Save coordinates contains frame metadata only. Run node guide-test.mjs after building to test the guided journey in Edge with generated images.
+Import or drop files in Photos. Select a frame and click a thumbnail to swap, drag to pan the crop or change Zoom. Shuffle resets crops. Export when all frames have pictures. Choose PNG or JPEG, JPEG quality, background and half, original or double resolution (up to 8192 pixels per side). Save project includes photo data. Save coordinates contains frame metadata only. Run node tests/guide-test.mjs after building to test the guided journey in Edge with generated images.
 
 ## Inspecting a run
 
@@ -111,7 +124,7 @@ The guided search keeps a bounded Pareto frontier. A layout drops behind if anot
 
 Explore searches for visual variety while preserving canvas bounds, gaps, locked poses and exact dimensions. Position projection uses the shallowest separating-axis penetration, with contact torque for Free or Limited rotation. The search starts with several geometric fields and mutates earlier winners. It tries the requested minimum area first and then grows the frames. Failed fits never enter the gallery.
 
-A six-by-six MAP-Elites archive indexes orientation diversity and disruption of repeated rows and columns. Each occupied cell retains its highest-coverage layout. A bounded secondary collection keeps unusual alternatives. Ranking also considers clusters, interlocking, balance and novelty using a coarse spatial signature. Scores are artistic heuristics. The independent issue check runs on every candidate admitted. Run node explore-test.mjs with Node 24 for geometric regressions.
+A six-by-six MAP-Elites archive indexes orientation diversity and disruption of repeated rows and columns. Each occupied cell retains its highest-coverage layout. A bounded secondary collection keeps unusual alternatives. Ranking also considers clusters, interlocking, balance and novelty using a coarse spatial signature. Scores are artistic heuristics. The independent issue check runs on every candidate admitted. Run node tests/explore-test.mjs with Node 24 for geometric regressions.
 
 Choose Explore beside Optimize. For the diagonal ribbon, try Square, 53 frames, Diagonal, Free and 75% minimum coverage. For a scattered Story choose Chaos, Free and 65%. If rotation is Off, use Allow tilts to opt in. Higher Weirdness favors more unusual candidates. Fine tune changes the size spread, repetition filter, balance preference and time budget. Upright photos can crop more at large angles.
 
@@ -124,7 +137,7 @@ Check **Start with unusual layouts** before starting a search. Each trial tries 
 Native example with two processes and one round per count (Node 24)
 
     npm.cmd run hunt -- 17,53 2 1 6601 explore
-    node verify.mjs experiments/explore-best-17.pack experiments/explore-best-53.pack
+    node scripts/verify.mjs experiments/explore-best-17.pack experiments/explore-best-53.pack
 
 The optional explore argument sends starting positions and angles to Rust and uses separate explore-prefixed checkpoints and best files. Extra time per trial may or may not improve the result. A verified file establishes that the packing fits. It cannot establish a world record.
 

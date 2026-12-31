@@ -1,4 +1,4 @@
-import { verify, references } from "./certificate.ts";
+import { verify, references } from "../frontend/solver/certificate.ts";
 import { readFileSync } from "node:fs";
 for (const file of process.argv.slice(2)) {
   const { n, seed, side, L } = verify(readFileSync(file, "utf8"));

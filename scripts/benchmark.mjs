@@ -1,4 +1,4 @@
-import { verify, certificate } from "./certificate.ts";
+import { verify, certificate } from "../frontend/solver/certificate.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const {

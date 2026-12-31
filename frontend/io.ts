@@ -24,7 +24,7 @@ export function releaseDecoder() {
 }
 function convert(file: File): Promise<Blob> {
   const worker = (decoder ??= new Worker(
-    new URL("./heic-worker.ts", import.meta.url),
+    new URL("./workers/heic-worker.ts", import.meta.url),
     { type: "module" },
   ));
   return new Promise((resolve, reject) => {
