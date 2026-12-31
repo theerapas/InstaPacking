@@ -536,6 +536,10 @@ h2 {
   height: 100%;
   background: #262626;
 }
+.welcome {
+  min-height: 0;
+  overflow: auto;
+}
 .welcome section {
   width: 640px;
   padding: 42px;

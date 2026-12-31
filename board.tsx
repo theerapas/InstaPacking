@@ -261,7 +261,7 @@ export function Board({
                 strokeWidth="2"
                 vectorEffect="non-scaling-stroke"
               />
-              {!f.locked && (
+              {!f.locked && tool !== "Crop" && (
                 <>
                   <rect
                     x={f.w / 2 - unit}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { references, verify, certificate } from "./certificate";
 import { rad, type P, type F } from "./model";
 import { download } from "./io";
@@ -74,6 +74,35 @@ export function Report({
   const [tab, show] = useState("Ideas");
   const s = side(p, a.fs),
     r = s ? Number(references[a.fs.length]) : 0;
+  const key = useMemo(
+    () =>
+      "guided.best." +
+      JSON.stringify([
+        p.w,
+        p.h,
+        p.g,
+        p.m,
+        p.fs.map((f) =>
+          f.locked
+            ? [f.x, f.y, f.w, f.h, f.angle]
+            : f.fixed
+              ? [f.w, f.h]
+              : [f.weight, f.ratio, f.min, f.max],
+        ),
+      ]),
+    [p],
+  );
+  const best = b.progress.at(-1)![1];
+  const [record, update] = useState(0);
+  useEffect(() => {
+    try {
+      const previous = Number(localStorage.getItem(key)) || 0;
+      update(Math.max(previous, best));
+      if (best > previous) localStorage.setItem(key, String(best));
+    } catch {
+      update(best);
+    }
+  }, [key, best]);
   const path = tab === "Search graph";
   const dots = path ? b.history : b.pool;
   const pos = (x: Idea, i: number) =>
@@ -100,6 +129,8 @@ export function Report({
           </p>
         )}
         <p>Best fill this run · {(100 * b.progress.at(-1)![1]).toFixed(2)}%</p>
+        <p>Personal best for these settings · {(record * 100).toFixed(2)}%</p>
+        <Proof key={a.seed} p={{ ...p, fs: a.fs, seed: a.seed }} />
       </details>
       <div className="reports">
         {["Ideas", "Progress", "Search graph", "Layout map", "Algorithms"].map(

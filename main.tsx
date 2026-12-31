@@ -113,6 +113,8 @@ function App() {
     [nodes, trace] = useState<NodeData[]>([]),
     [best, mark] = useState(-1),
     [preview, inspect] = useState(-1),
+    [quality, qualitySet] = useState(96),
+    [scale, rescale] = useState(1),
     [format, fmt] = useState("png"),
     [menu, open] = useState(""),
     [saved, save] = useState(""),
@@ -376,8 +378,14 @@ function App() {
     if (exportBlock) return;
     task(async () => {
       msg("Rendering…");
-      await render(p, photos, format);
-      msg("Exported " + p.w + " × " + p.h);
+      const factor = step ? scale : 1;
+      await render(p, photos, format, factor, step ? quality / 100 : 0.96);
+      msg(
+        "Exported " +
+          Math.round(p.w * factor) +
+          " × " +
+          Math.round(p.h * factor),
+      );
     });
   }
   function stop() {
@@ -720,6 +728,8 @@ function App() {
   );
   function navigate(n: number) {
     go(n);
+    if (n === 5) rescale(1);
+    if (n === 4) sel([0]);
     fit();
     pick("Move");
     if (n) view(n >= 4 || (n === 3 && !!p.pics.length));
@@ -845,12 +855,7 @@ function App() {
             />
           ) : (
             <div className="body guided">
-              <section
-                className="center"
-                onDoubleClick={() => {
-                  if (step === 4) pick("Crop");
-                }}
-              >
+              <section className="center">
                 <Board
                   ids={step === 5 ? [] : ids}
                   {...{ select, zoom, setZoom, offset, setOffset, assign }}
@@ -927,13 +932,29 @@ function App() {
                               {check("Make bigger", f.weight > 1, (on) =>
                                 patch({ weight: on ? 2 : 1 }),
                               )}
-                              {opts(
-                                "Shape",
-                                String(f.ratio),
-                                ["1", "1.5", "0.75"],
-                                (v) => patch({ ratio: +v, h: f.w / +v }),
-                              )}
-                              <small>1 square · 1.5 wide · 0.75 tall</small>
+                              <label>
+                                Shape
+                                <select
+                                  value={f.ratio}
+                                  onChange={(e) => {
+                                    const ratio = +e.target.value;
+                                    update({
+                                      fs: p.fs.map((x, j) =>
+                                        ids.includes(j) && !x.locked && !x.fixed
+                                          ? { ...x, ratio, h: x.w / ratio }
+                                          : x,
+                                      ),
+                                    });
+                                  }}
+                                >
+                                  {![1, 1.5, 0.75].includes(f.ratio) && (
+                                    <option value={f.ratio}>Custom</option>
+                                  )}
+                                  <option value="1">Square</option>
+                                  <option value="1.5">Wide</option>
+                                  <option value="0.75">Tall</option>
+                                </select>
+                              </label>
                             </>
                           )}
                         </>
@@ -978,6 +999,11 @@ function App() {
                       />
                       <button onClick={shuffle}>Shuffle photos</button>
                       <button
+                        onClick={() => patch({ zoom: 1, u: 0.5, v: 0.5 })}
+                      >
+                        Reset crop
+                      </button>
+                      <button
                         disabled={!!hint}
                         className="green"
                         onClick={() => navigate(5)}
@@ -988,7 +1014,37 @@ function App() {
                   ) : (
                     <>
                       <h2>Export</h2>
+                      <small>
+                        Review your image on the left. Downloads stay on this
+                        device.
+                      </small>
                       {opts("Format", format, ["png", "jpeg"], fmt)}
+                      {format === "jpeg" && (
+                        <Num
+                          label="Quality %"
+                          min={10}
+                          max={100}
+                          value={quality}
+                          on={qualitySet}
+                        />
+                      )}
+                      <label>
+                        Resolution
+                        <select
+                          value={scale}
+                          onChange={(e) => rescale(+e.target.value)}
+                        >
+                          {[0.5, 1, 2].map((x) => (
+                            <option
+                              key={x}
+                              value={x}
+                              disabled={Math.max(p.w, p.h) * x > 8192}
+                            >
+                              {Math.round(p.w * x)} × {Math.round(p.h * x)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                       <label>
                         Background
                         <input

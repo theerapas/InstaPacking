@@ -4,7 +4,7 @@ A local photo editor for fitting a collection into a fixed rectangle. Start with
 
 On this Windows checkout, double-click **Launch InstaPacking.cmd**. Keep the terminal open while editing. Stop the local server with Ctrl+C. The launcher serves the existing build on 127.0.0.1 port 4173. Run `npm run build` after source changes to refresh it. The launcher needs Node and the installed dependencies. A fresh build also needs Rust with the WebAssembly target.
 
-For a tilted story, open **Solver → Solver settings**, choose **Diamond**, close settings and click **Optimize**. For three oversized highlights, use **Hybrid** instead.
+For a tilted Story choose **New layout → Continue → Generate layouts → Wildest**. Pick a preview and choose **Use layout → Photos**. For a mix of large pictures and unusual angles keep **Recommended**.
 
 ## Design contract
 
@@ -61,7 +61,7 @@ After building, run `node performance.mjs` to check a tight diagonal fit, the 74
 
 ## M1 · Project creation
 
-Start with New layout, From photos (Story), Open project or Resume. The welcome screen never writes over the last autosave. Automatic optimization defaults to a five-second ceiling or 100 consecutive trials without a new best, whichever comes first, subject to the iteration cap. Set stall to zero to disable it. Budgets are checked between worker steps and exclude pauses. Entering the editing area during a live search interrupts it on pointer down. Edit constraints and choose Optimize again. Stop discards the active run and keeps the previous layout.
+Start with New layout, From photos (Story), Open project or Resume. The welcome screen never writes over the last autosave. In the advanced editor, automatic optimization defaults to a five-second ceiling or 100 consecutive trials without a new best, whichever comes first, subject to the iteration cap. Set stall to zero to disable it. Budgets are checked between worker steps and exclude pauses. Entering the editing area during a live search interrupts it on pointer down. Edit constraints and choose Optimize again. Stop discards the active run and keeps the previous layout.
 
 ## M2 · Equal-square search
 
@@ -93,9 +93,13 @@ Arguments are counts, parallel Rust processes, additional rounds and first seed.
 
 New layout opens Project → Constraints → Generate → Photos → Export. Skip optional constraints by going straight to Generate layouts. Shift-click for group edits. Change a frame’s shape, feature it, pin it or give it an exact size. Return to earlier steps using the top bar. Changing count or canvas size resets frame rules. Advanced editor opens the original full workbench. Guided steps in its toolbar returns to Constraints.
 
+## Photos and downloads
+
+Import or drop files in Photos. Select a frame and click a thumbnail to swap, drag to pan the crop or change Zoom. Shuffle resets crops. Export when all frames have pictures. Choose PNG or JPEG, JPEG quality, background and half, original or double resolution (up to 8192 pixels per side). Save project includes photo data. Save coordinates contains frame metadata only. Run node guide-test.mjs after building to test the guided journey in Edge with generated images.
+
 ## Inspecting a run
 
-Progress shows the two maxima. Search graph connects retained parents and children among recent fits. Layout map plots fullness against wildness. Click a dot to hold its preview. Algorithms counts attempts, valid results and best coverage. Compare packing divides the saved reference side by the current canvas side measured in frame widths. Only equal squares in a square with an offline reference receive a score. This is not live record data. Export can save center coordinates in pixels and angles in degrees or check a rational witness for equal squares. Rounding may require a tiny increase to the certified side. The certificate is the evidence, as a mutation seed alone does not capture its ancestry.
+Progress shows the two maxima. Search graph connects retained parents and children among recent fits. Layout map plots fullness against wildness. Click a dot to hold its preview. Algorithms counts attempts, valid results and best coverage. Compare packing divides the saved reference side by the current canvas side measured in frame widths. Personal best tracks the highest fill in this browser for the same dimensions, spacing and frame rules. You can download coordinates and eligible certificates here before importing photos. Only equal squares in a square with an offline reference receive a score. This is not live record data. Export can save center coordinates in pixels and angles in degrees or check a rational witness for equal squares. Rounding may require a tiny increase to the certified side. The certificate is the evidence, as a mutation seed alone does not capture its ancestry.
 
 ## Search strategies
 

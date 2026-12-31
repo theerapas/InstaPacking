@@ -1,6 +1,6 @@
 import { Report } from "./Report";
 import { useState } from "react";
-import type { P } from "./model";
+import { issue, type P } from "./model";
 import { Picture } from "./Gallery";
 import { useEffect, useRef } from "react";
 import { rank, type Batch, type Idea } from "./front";
@@ -216,6 +216,9 @@ export function Generate({ p, apply }: { p: P; apply: (p: P) => void }) {
               Use layout → Photos
             </button>
             <button onClick={() => start(a)}>More like this</button>
+            {!!p.pics.length && !issue(p) && (
+              <button onClick={() => apply(p)}>Keep previous layout</button>
+            )}
           </>
         ) : (
           <p>
@@ -229,7 +232,11 @@ export function Generate({ p, apply }: { p: P; apply: (p: P) => void }) {
         <b>
           {a?.pattern} {selected ? "· Selected" : "· Live preview"}
         </b>
-        <small>Click an idea to hold it while the search continues.</small>
+        <small>
+          {p.pics.length
+            ? "Click an idea to hold it while the search continues."
+            : "Colors show tilts. Your photos replace them in the next step."}
+        </small>
       </section>
       <aside>
         <h2>Layout ideas</h2>

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "npm run build && cargo test && node benchmark.mjs && node explore-test.mjs && node lab-test.mjs && node smoke.mjs && node journey.mjs && node gallery-test.mjs",
+    "test": "npm run build && cargo test && node benchmark.mjs && node explore-test.mjs && node lab-test.mjs && node smoke.mjs && node journey.mjs && node gallery-test.mjs && node guide-test.mjs",
     "wasm": "cargo build --release --lib --target wasm32-unknown-unknown",
     "predev": "npm run wasm",
     "prebuild": "npm run wasm",

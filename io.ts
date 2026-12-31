@@ -86,13 +86,20 @@ async function readProject(file: File) {
     await reader.cancel();
   }
 }
-export async function render(p: P, photos: boolean, format: string) {
+export async function render(
+  p: P,
+  photos: boolean,
+  format: string,
+  scale = 1,
+  quality = 0.96,
+) {
   const bad = issue(p);
   if (bad) throw Error(bad);
   let canvas = document.createElement("canvas");
-  canvas.width = p.w;
-  canvas.height = p.h;
+  canvas.width = Math.round(p.w * scale);
+  canvas.height = Math.round(p.h * scale);
   let c = canvas.getContext("2d")!;
+  c.scale(canvas.width / p.w, canvas.height / p.h);
   c.fillStyle = p.bg;
   c.fillRect(0, 0, p.w, p.h);
   for (const [i, f] of p.fs.entries()) {
@@ -125,7 +132,7 @@ export async function render(p: P, photos: boolean, format: string) {
     c.restore();
   }
   let blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/" + format, 0.96),
+    canvas.toBlob(resolve, "image/" + format, quality),
   );
   canvas.width = 0;
   if (!blob) throw Error("Image too large");
