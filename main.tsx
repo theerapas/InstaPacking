@@ -41,6 +41,7 @@ import {
 } from "./model";
 import {
   photo,
+  releaseDecoder,
   render,
   parse,
   portable,
@@ -309,6 +310,15 @@ function App() {
       work(false);
     }
   }
+  const [failures, describe] = useState<string[]>([]);
+  const skippedInfo = failures.length > 0 && (
+    <details className="failures">
+      <summary>Why {failures.length} skipped?</summary>
+      {failures.map((x, j) => (
+        <div key={j}>{x}</div>
+      ))}
+    </details>
+  );
   function importPhotos(files: File[]) {
     if (!files.length || readOnly) return;
     task(async () => {
@@ -318,15 +328,25 @@ function App() {
       }
       let pics = home ? [] : p.pics.slice(),
         skipped = 0;
-      for (const [i, file] of files.entries()) {
-        msg("Reading photo " + (i + 1) + " / " + files.length);
-        try {
-          if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(file.type))
-            throw Error();
-          pics.push(await photo(file));
-        } catch {
-          skipped++;
+      const reasons: string[] = [];
+      describe([]);
+      try {
+        for (const [i, file] of files.entries()) {
+          msg("Reading photo " + (i + 1) + " / " + files.length);
+          try {
+            pics.push(await photo(file));
+          } catch (e) {
+            reasons.push(
+              file.name +
+                " — " +
+                (e instanceof Error ? e.message : "Could not read photo"),
+            );
+            skipped++;
+          }
         }
+      } finally {
+        releaseDecoder();
+        describe(reasons);
       }
       if (pics.length === (home ? 0 : p.pics.length)) {
         msg("No readable photos · " + skipped + " skipped");
@@ -796,7 +816,7 @@ function App() {
         multiple
         ref={images}
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         onChange={(e) => {
           importPhotos(Array.from(e.target.files || []));
           e.target.value = "";
@@ -977,6 +997,10 @@ function App() {
                   ) : step === 4 ? (
                     <>
                       <h2>Add photos</h2>
+                      <small>
+                        Select all photos together, including HEIC. Conversion
+                        runs locally.
+                      </small>
                       <p>
                         {p.fs.length - empty} of {p.fs.length} filled
                       </p>
@@ -1067,6 +1091,7 @@ function App() {
                 </fieldset>
                 <p>{step === 2 ? "" : hint}</p>
                 <small role="status">{status}</small>
+                {step === 4 && skippedInfo}
               </aside>
             </div>
           )}
@@ -1119,6 +1144,7 @@ function App() {
               </button>
             )}
             <small>{status}</small>
+            {skippedInfo}
           </section>
         </div>
       ) : (
@@ -1726,6 +1752,7 @@ function App() {
           <footer>
             <button onClick={menus.Window["Toggle analysis"]}>Analysis</button>
             <span role="status">{status}</span>
+            {skippedInfo}
             <b />
             <span className="warn">{hint}</span>
             {(

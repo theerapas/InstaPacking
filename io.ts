@@ -14,9 +14,60 @@ function dataURL(file: Blob) {
     reader.readAsDataURL(file);
   });
 }
+// One file in flight. Recycle decoder memory between small batches.
+let decoder: Worker | undefined,
+  decoded = 0;
+export function releaseDecoder() {
+  decoder?.terminate();
+  decoder = undefined;
+  decoded = 0;
+}
+function convert(file: File): Promise<Blob> {
+  const worker = (decoder ??= new Worker(
+    new URL("./heic-worker.ts", import.meta.url),
+    { type: "module" },
+  ));
+  return new Promise((resolve, reject) => {
+    function fail() {
+      clearTimeout(timer);
+      releaseDecoder();
+      reject(
+        Error("HEIC conversion failed. Try exporting this photo as JPEG."),
+      );
+    }
+    const timer = setTimeout(fail, 60000);
+    worker.onerror = fail;
+    worker.onmessageerror = fail;
+    worker.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      if (!(data instanceof Blob) || !data.size) return fail();
+      if (++decoded >= 6) releaseDecoder();
+      resolve(data);
+    };
+    worker.postMessage(file);
+  });
+}
 export async function photo(file: File) {
   // Own a binary snapshot even if the user subsequently moves the source file.
-  const src = await new Response(file).blob();
+  if (!file.size) throw Error("Empty file");
+  const bytes = new Uint8Array(await file.slice(0, 20).arrayBuffer());
+  const head = String.fromCharCode(...bytes);
+  const isHeic = /^....ftyp(heic|heix|hevc|hevx|mif1|msf1)/s.test(head);
+  const mime = head.startsWith("\xff\xd8\xff")
+    ? "image/jpeg"
+    : head.startsWith("\x89PNG")
+      ? "image/png"
+      : head.startsWith("GIF8")
+        ? "image/gif"
+        : head.slice(8, 12) === "WEBP"
+          ? "image/webp"
+          : /^....ftyp(avi[fs])/s.test(head)
+            ? "image/avif"
+            : "";
+  if (!mime && !isHeic) throw Error("Unknown or damaged image format");
+  const src = isHeic
+    ? await convert(file)
+    : new Blob([await file.arrayBuffer()], { type: mime });
   const img = await createImageBitmap(src);
   const canvas = document.createElement("canvas");
   try {

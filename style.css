@@ -40,6 +40,21 @@
 .guided .center {
   min-height: 0;
 }
+.failures {
+  overflow: auto;
+  max-height: 180px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  background: #363636;
+  color: #ffd595;
+}
+footer .failures[open] {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  max-width: 70vw;
+}
 * {
   box-sizing: border-box;
 }
